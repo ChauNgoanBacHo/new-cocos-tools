@@ -1,0 +1,35 @@
+{
+  "name": "slot-utilities",
+  "version": "1.0.0",
+  "package_version": 2,
+  "description": "Prefab disconnect, SpriteFrame preparation, TypeScript and ESLint checks for Cocos Creator 3.7.3",
+  "main": "./main.js",
+  "panels": {
+    "default": {
+      "title": "Prepare SpriteFrames",
+      "main": "./panel.js",
+      "size": { "width": 600, "height": 360, "min-width": 440, "min-height": 280 }
+    }
+  },
+  "contributions": {
+    "menu": [
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Disconnect All Prefab", "message": "disconnect-menu" },
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Start TS + ESLint", "message": "start-current-scene" },
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Stop TS + ESLint", "message": "stop-checks" },
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Prepare SpriteFrames...", "message": "open" }
+    ],
+    "scene": { "script": "./scene.js" },
+    "messages": {
+      "open": { "methods": ["open"] },
+      "disconnect": { "methods": ["disconnect"] },
+      "convert-images": { "methods": ["convertImages"] },
+      "start-checks": { "methods": ["startChecks"] },
+      "stop-checks": { "methods": ["stopChecks"] },
+      "check-status": { "methods": ["checkStatus"] },
+      "start-current-scene": { "methods": ["startCurrentScene"] },
+      "disconnect-menu": { "methods": ["disconnectFromMenu"] },
+      "validate-image-folder": { "methods": ["validateImageFolder"] },
+      "list-image-folders": { "methods": ["listImageFolders"] }
+    }
+  }
+}

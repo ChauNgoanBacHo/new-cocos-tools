@@ -314,6 +314,10 @@ export default function ReplaceSprite() {
                 </div>
             </div>
 
+            <div className="mb-6">
+                <DisconnectPrefabNotice />
+            </div>
+
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_36px_rgba(148,163,184,0.16)] dark:border-white/5 dark:bg-[#2b3140] dark:shadow-[0_18px_36px_rgba(10,12,18,0.28)]">
                 <div className="space-y-6 p-6">
                     {status.type && (
@@ -327,7 +331,6 @@ export default function ReplaceSprite() {
                     )}
 
                     <div className="space-y-4">
-                        <DisconnectPrefabNotice />
                         <PathInput
                             label="Scene File"
                             value={sceneFilePath}
