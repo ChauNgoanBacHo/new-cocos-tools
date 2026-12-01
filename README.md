@@ -83,6 +83,25 @@ Test with `npm run test:updater`. The current test pair is the local `0.5.12` bu
 - The key path is exported from shell `$RUNNER_TEMP` through `$GITHUB_ENV`. Do not put `${{ runner.temp }}` in job-level `env`; GitHub rejected that context there.
 - End-to-end installation from `0.5.12` to `0.5.13` has not yet been confirmed by the user. Build success alone is not confirmation that auto-update installation succeeded.
 
+## Add Component: Super Turbo
+
+Open **Game Layer -> Add Component**, select **Super Turbo**, and choose the game's Cocos 3.x scene. Its path determines the game ID and project root.
+
+The three fields are **TurboButton UUID**, **TurboButtonSwitcher UUID**, and **GameInit UUID**, not file paths. All are empty by default; enter the source component UUIDs for the game. Previously auto-filled default values are cleared once, while saved custom values are preserved. Click **Add Super Turbo** to find those component types in the selected scene and prefabs inside the game folder. Only matching script `__type__` UUIDs are replaced; existing Node/property refs are preserved. Other scene files and symlinked prefabs are not scanned.
+
+The feature creates these game-scoped scripts and their `.meta` files without rerunning Starter Kit:
+
+- `scripts/Gui/TurboButton{gameId}.ts`
+- `scripts/Gui/TurboButtonSwitcher{gameId}.ts`
+- `scripts/Core/SuperTurboContext{gameId}.ts`
+- `scripts/Core/GameInit{gameId}.ts`
+
+All targets must belong to the selected game folder. The source UUID inputs must be full UUIDs; serialized raw and compressed component UUIDs are supported. Existing customized scripts are not overwritten. Validation failures write nothing; file-write failures attempt to restore all changed files. Existing identical files/meta UUIDs are reused on subsequent runs.
+
+Close/save the target scene/prefab in Creator before applying changes. The new `superTurboButton` Node property must be assigned separately in Creator. If `SOUND_CONFIG.BTN_SUPERTURBO_ON` is missing, the result reports it without editing SoundConfig. These four templates do not add further reel-speed integrations beyond the supplied Super Turbo code.
+
+Run feature tests with `npm run test:add-component`.
+
 ## Preview
 
 ```bash

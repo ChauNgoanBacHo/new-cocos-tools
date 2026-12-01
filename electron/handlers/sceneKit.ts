@@ -23,7 +23,7 @@ type SceneKitSourceType = "scene" | "fire";
 
 const UUID_BASE64_KEY_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-function extractGameIdFromScenePath(sceneFilePath: string) {
+export function extractGameIdFromScenePath(sceneFilePath: string) {
     const fileName = path.basename(sceneFilePath);
     const sceneNameMatch = fileName.match(/^g(\d{4,})(?:[A-Za-z])?\.(?:scene|fire)$/i);
     if (sceneNameMatch) {
@@ -179,7 +179,7 @@ function compressUuid(uuid: string, reservedLength: 2 | 5): string | null {
     return compressed;
 }
 
-function getUuidReplacementPairs(oldUuid: string, newUuid: string) {
+export function getUuidReplacementPairs(oldUuid: string, newUuid: string) {
     const normalizedOldUuid = oldUuid.toLowerCase();
     const normalizedNewUuid = newUuid.toLowerCase();
     const oldDashlessUuid = normalizedOldUuid.replace(/-/g, "");
@@ -762,7 +762,8 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
             })
             .delay(FADE_DURATION)
             .call(() => {
-                this.startUpdateWinAmount()
+                eno.setOpacity(this.winAmount, 255);
+                this.startUpdateWinAmount();
             })
             .start();
     }
@@ -818,11 +819,10 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
     playSoundStart(): void {
         this.fadeOutMusic(0.5);
         this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true, 1.5);
+        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
     }
 
     playSoundCountingEnd(): void {
-        this.fadeInMusic(0.5);
         this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
         this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
     }
@@ -833,7 +833,6 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
 
         this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP_END);
         this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
-        this.fadeInMusic(0.5);
     }
 
     fadeOutMusic(duration: number): void {
@@ -866,6 +865,8 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
                 if (this.jackpotWinEffect) {
                     this.jackpotWinEffect.setAnimation(0, UI_JACKPOT_ANIM.DISAPPEAR, false);
                 }
+                this.fadeInMusic(0.5);
+                eno.fadeOut(this.winAmount, 0.3);
             })
             .delay(0.5)
 			.call(() => {
@@ -889,9 +890,9 @@ const { ccclass, property } = _decorator;
 type BigWinAnimAction = 'APPEAR' | 'IDLE' | 'DISAPPEAR';
 const BIG_WIN_ANIM_KEY_BY_TITLE = ['BW', 'MW', 'SMW'];
 const SOUND_DURATION = {
-    [WinEffectLevelEnum.BIG]: 4.22,
-    [WinEffectLevelEnum.MEGA]: 9.844,
-    [WinEffectLevelEnum.SUPER]: 17.344,
+    [WinEffectLevelEnum.BIG]: 4.2,
+    [WinEffectLevelEnum.MEGA]: 9.8,
+    [WinEffectLevelEnum.SUPER]: 17.3,
 }
 
 ${createCcClassDecorator("WinEffectModule" + gameId, sourceType)}
@@ -901,7 +902,7 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     private playingLevelSfx: ${createNullableStringField(sourceType)};
     private endWinEffectLevel: WinEffectLevelEnum = WinEffectLevelEnum.BIG;
     private bigWinSoundTime: number = 0;
-    private _tweenSound: ${createTweenType(sourceType)} = ${createNullInitializer(sourceType)};
+    private _tweenSound: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<{ elapsed: number }>"} = ${createNullInitializer(sourceType)};
 
     // #region Base
     onLoadExtend(): void { 
@@ -941,9 +942,9 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     updateCurrentTitle(): void {
         const isSkipped = this._speedUp;
         if (isSkipped) {
-            super.updateCurrentTitle(); // update title on money
+            super.updateCurrentTitle();
         } else {
-            this.updateTitleOnSoundTime(); // update title on SE time config
+            this.updateTitleOnSoundTime();
         }
     }
 
@@ -1045,19 +1046,21 @@ export class WinEffectModule${gameId} extends WinEffectModule {
 
     playSoundStart(): void {
         this.fadeOutMusic(0.5);
-        const sound = this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN);
+        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN);
         this.resetSoundTime();
-        this._tweenSound = tween(sound)
-            .to(this.animDuration, {}, {
-                onUpdate: (_, ratio: number) => {
-                    this.bigWinSoundTime = ratio * this.animDuration;
+        const duration = this.animDuration;
+        const timer = { elapsed: 0 };
+        this._tweenSound = tween(timer)
+            .to(duration, { elapsed: duration }, {
+                onUpdate: () => {
+                    this.bigWinSoundTime = timer.elapsed;
                 }
             })
             .start();
     }
 
     playSoundCounting(): void {
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true, 1.5);
+        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
     }
 
     fadeOutMusic(duration: number): void {
@@ -1107,13 +1110,10 @@ export class WinEffectModule${gameId} extends WinEffectModule {
         this.resetSoundTime();
         this.stopParticle();
         this._tweenFinish = tween(this)
-            .delay(0.5)
-            .call(() => {
-                this.fadeInMusic(0.5);
-            })
             .delay(this.delayHideTime)
             .call(() => {
                 this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN_END);
+                this.fadeInMusic(0.5);
                 if (this.bigWinEffect) {
                     this.bigWinEffect.setAnimation(0, this.getBigWinEffectAnimName(this._currentTitle, 'DISAPPEAR'), false);
                 }
@@ -1122,6 +1122,7 @@ export class WinEffectModule${gameId} extends WinEffectModule {
             .call(() => eno.fadeOut(this.winAmount, 0.2))
             .delay(0.2)
             .call(() => {
+                this._lbWinAmount.string = '';
                 this.exit();
             })
             .start();

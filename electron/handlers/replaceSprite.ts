@@ -418,6 +418,14 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
 }
 
 export function registerReplaceSpriteHandler() {
+    ipcMain.handle('replace-sprite:export-json', async (_event, content: string) => {
+        if (typeof content !== 'string' || content.length > 5 * 1024 * 1024) throw new Error('Invalid mapping JSON size.');
+        JSON.parse(content);
+        const result = await dialog.showSaveDialog({ defaultPath: 'replace-sprite-mappings.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+        if (result.canceled || !result.filePath) return null;
+        fs.writeFileSync(result.filePath, content, 'utf8');
+        return result.filePath;
+    });
     ipcMain.handle("replace-sprite:select-scene-file", async () => {
         const result = await dialog.showOpenDialog({
             properties: ["openFile"],

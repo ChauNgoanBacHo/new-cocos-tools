@@ -45,6 +45,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
         ipcRenderer.invoke("spine-preview", sourceDir),
     openSpinePreviewFullscreen: () => ipcRenderer.invoke("spine-preview:open-fullscreen"),
     closeSpinePreviewFullscreen: () => ipcRenderer.invoke("spine-preview:close-fullscreen"),
+    addComponent: {
+        create: (request: import('../src/features/game-layer/types').AddComponentRequest) => ipcRenderer.invoke('add-component:create', request),
+    },
     sceneKit: {
         selectSourceFile: (sourceType?: "scene" | "fire") =>
             ipcRenderer.invoke("scene-kit:select-source-file", sourceType),
@@ -58,6 +61,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
             ipcRenderer.invoke("scene-kit:replace-uuid-ref", targetFilePath, oldUuid, newUuid),
     },
     replaceSprite: {
+        exportJson: (content: string) => ipcRenderer.invoke('replace-sprite:export-json', content),
         selectSceneFile: () => ipcRenderer.invoke("replace-sprite:select-scene-file"),
         run: (sceneFilePath: string, gameId: string, mappings: string) =>
             ipcRenderer.invoke("replace-sprite:run", sceneFilePath, gameId, mappings),

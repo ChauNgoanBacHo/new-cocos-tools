@@ -75,18 +75,23 @@ Tabs are configured in [src/App.tsx](/Users/fe-tienhuynh/Documents/super-app/src
 
 Current menu grouping:
 
-- Data
-  - `Matrix Hub`
+- Game Layer
+  - `Starter Kit`
+  - `Add Component`
+  - `Replace Ref`
+  - `Replace Sprite`
 - Generators
   - `Anim Generator`
   - `Sound Generator`
+- Tools
+  - `Spine Viewer`
+  - `Drive Synchronizer`
 - Analysis
   - `Usage Check`
   - `Asset Cleanup`
   - `Code Health`
-- Tools
-  - `Spine Viewer`
-  - `Drive Synchronizer`
+
+`Matrix Hub` and `Event Graph` are currently hidden from navigation; their code remains.
 
 Settings is also part of the app shell, but is not shown like a normal tab in grouped content.
 
@@ -104,6 +109,12 @@ Main feature components live in [src/components](/Users/fe-tienhuynh/Documents/s
 
 Most important files:
 
+- [src/components/AddComponent.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/AddComponent.tsx)
+  - Adds optional features independently of Starter Kit; currently Super Turbo for Cocos 3.x
+  - Scene path determines game ID/project root; three source UUID fields are empty by default and must be entered by the user
+  - Finds matching component types in the selected scene and game-local prefabs; UUID inputs are not file paths
+  - Creates four scripts and matching meta files; never overwrites customized existing scripts
+
 - [src/components/CheatConsole.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/CheatConsole.tsx)
   - Largest and most complex UI
   - Matrix Hub / cheat matrix authoring
@@ -111,7 +122,7 @@ Most important files:
 
 - [src/components/CreateAnimConfigs.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/CreateAnimConfigs.tsx)
   - Scans Spine folders and creates animation config files
-  - Integrates alias selection
+  - Uses direct folder/path selection; path aliases have been removed app-wide
   - Has logic for exclude list and code health follow-up prompt
 
 - [src/components/CreateSoundConfigs.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/CreateSoundConfigs.tsx)
@@ -138,7 +149,6 @@ Most important files:
   - Uses backend sync plan + per-file download flow
 
 - [src/components/SettingsPanel.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/SettingsPanel.tsx)
-  - Shared path aliases
   - Extension download section
   - Menu group order / visibility
   - Generator exclude-list settings
@@ -184,6 +194,13 @@ If you change file loading in Spine Viewer, check both:
 Handlers live in [electron/handlers](/Users/fe-tienhuynh/Documents/super-app/electron/handlers).
 
 Important handler map:
+
+- [electron/handlers/addComponent.ts](/Users/fe-tienhuynh/Documents/super-app/electron/handlers/addComponent.ts)
+  - Validates all Super Turbo outputs/targets before writing; rolls back attempted file writes on failure
+  - Replaces only matching serialized `__type__` values, preserving existing property refs
+  - Templates: `electron/templates/superTurbo.ts`; IPC contracts: `src/features/game-layer/types.ts`
+  - Does not modify SoundConfig or assign the new `superTurboButton` Node property; reports warnings
+  - Verification: `npm run test:add-component`
 
 - [electron/handlers/createAnim.ts](/Users/fe-tienhuynh/Documents/super-app/electron/handlers/createAnim.ts)
   - Generates `*_ANIM` and `*_TIME` exports from Spine JSON
@@ -346,14 +363,13 @@ Renderer uses local persisted state heavily.
 Common patterns:
 
 - `useStoredState(...)` for user preferences and form memory
-- settings page controls shared alias and UI config state
+- settings page controls UI config state and generator exclude lists
 - extension state is stored with `chrome.storage.local`
 
 Examples of persisted UI state:
 
 - dark/light theme
 - menu group order and hidden groups
-- path aliases
 - selected folders
 - matrix form state
 - generator exclude lists

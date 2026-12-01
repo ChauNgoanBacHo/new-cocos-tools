@@ -189,6 +189,9 @@ interface ElectronAPI {
     }>;
     openSpinePreviewFullscreen: () => Promise<{ ok: boolean }>;
     closeSpinePreviewFullscreen: () => Promise<{ ok: boolean }>;
+    addComponent: {
+        create: (request: import('../features/game-layer/types').AddComponentRequest) => Promise<import('../features/game-layer/types').AddComponentResult>;
+    };
     sceneKit: {
         selectSourceFile: (sourceType?: "scene" | "fire") => Promise<string | null>;
         selectSceneOrPrefabFile: () => Promise<string | null>;
@@ -230,6 +233,7 @@ interface ElectronAPI {
         }>;
     };
     replaceSprite: {
+        exportJson: (content: string) => Promise<string | null>;
         selectSceneFile: () => Promise<string | null>;
         run: (sceneFilePath: string, gameId: string, mappings: string) => Promise<{
             sceneFilePath: string;

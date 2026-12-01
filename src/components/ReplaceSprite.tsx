@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStoredState } from "../hooks/useStoredState";
+import DisconnectPrefabNotice from "./DisconnectPrefabNotice";
+import { exportSpriteMappingJson, parseSpriteMappingJson } from "../features/game-layer/sprite-mapping-json";
 
 interface ReplaceSpriteResult {
     sceneFilePath: string;
@@ -106,7 +108,7 @@ function createMappingRow(): MappingRow {
 }
 
 function createDefaultMappingRows() {
-    return DEFAULT_MAPPING_ROWS.map((row) => ({ ...row }));
+    return DEFAULT_MAPPING_ROWS.map(normalizeMappingRowValue);
 }
 
 function stripGameIdPrefix(value: string) {
@@ -114,7 +116,7 @@ function stripGameIdPrefix(value: string) {
         .split(",")
         .map((item) => item.trim().replace(/^\d{4}_/, ""))
         .filter(Boolean)
-        .join(", ");
+        .join(",");
 }
 
 function stripDefaultNodeRoot(path: string) {
@@ -185,7 +187,9 @@ function PathInput({
 export default function ReplaceSprite() {
     const [sceneFilePath, setSceneFilePath] = useStoredState<string>("replace-sprite-scene-file", "");
     const [gameId, setGameId] = useStoredState<string>("replace-sprite-game-id", "");
-    const [mappingRows, setMappingRows] = useStoredState<MappingRow[]>("replace-sprite-mapping-rows", createDefaultMappingRows());
+    const [mappingRows, setMappingRows, mappingsReady] = useStoredState<MappingRow[]>("replace-sprite-mapping-rows", createDefaultMappingRows());
+    const importInput = useRef<HTMLInputElement>(null);
+    const mappingsNormalized = useRef(false);
     const [result, setResult] = useState<ReplaceSpriteResult | null>(null);
     const [status, setStatus] = useState<{ type: "success" | "error" | null; message: string }>({
         type: null,
@@ -199,14 +203,36 @@ export default function ReplaceSprite() {
     const mappingCount = safeMappingRows.filter((row) => row.path.trim()).length;
 
     useEffect(() => {
+        if (!mappingsReady || mappingsNormalized.current) return;
+        mappingsNormalized.current = true;
         setMappingRows((prev) => {
             const rows = (Array.isArray(prev) ? prev : createDefaultMappingRows()).map(normalizeMappingRowValue);
-            const rowByPath = new Map(rows.map((row) => [row.path.trim(), row]));
-            const defaultRows = DEFAULT_MAPPING_ROWS.map((defaultRow) => rowByPath.get(defaultRow.path) ?? defaultRow);
-            const customRows = rows.filter((row) => !DEFAULT_MAPPING_ROWS.some((defaultRow) => defaultRow.path === row.path.trim()));
-            return [...defaultRows, ...customRows];
+            return rows;
         });
-    }, [setMappingRows]);
+    }, [mappingsReady, setMappingRows]);
+
+    const importMappings = async (file: File) => {
+        try {
+            if (file.size > 5 * 1024 * 1024) throw new Error('JSON file must be smaller than 5 MB.');
+            const rows = parseSpriteMappingJson(await file.text());
+            if (!window.confirm(`Replace the current mapping list with ${rows.length} imported row(s)?`)) return;
+            setMappingRows(rows.map(row => ({ ...row, id: crypto.randomUUID() })));
+            setResult(null);
+            setStatus({ type: 'success', message: `Imported ${rows.length} mapping row(s).` });
+        } catch (error) {
+            setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Could not import JSON.' });
+        }
+    };
+
+    const exportMappings = async () => {
+        try {
+            const json = exportSpriteMappingJson(safeMappingRows.filter(row => row.path.trim() || row.value.trim()));
+            const saved = await window.electronAPI.replaceSprite.exportJson(json);
+            if (saved) setStatus({ type: 'success', message: `Exported ${safeMappingRows.filter(row => row.path.trim()).length} mapping row(s).` });
+        } catch (error) {
+            setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Could not export JSON.' });
+        }
+    };
 
     const handleSelectScene = async () => {
         const file = await window.electronAPI.replaceSprite.selectSceneFile();
@@ -271,6 +297,21 @@ export default function ReplaceSprite() {
                         Replace Cocos 3.7.3 scene sprite refs by node name or node path
                     </p>
                 </div>
+                <div className="flex shrink-0 flex-wrap gap-3">
+                    <input ref={importInput} type="file" accept=".json,application/json" className="hidden" aria-label="Import sprite mappings JSON" onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (file) void importMappings(file);
+                    }} />
+                    <button type="button" disabled={isLoading || !mappingsReady} onClick={() => importInput.current?.click()} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#7d6df7] px-5 py-3 text-sm font-bold text-white shadow-sm shadow-[#7d6df7]/25 transition-colors hover:bg-[#9387ff] disabled:cursor-not-allowed disabled:opacity-50">
+                        <svg aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4" /></svg>
+                        Import JSON
+                    </button>
+                    <button type="button" disabled={isLoading || !mappingsReady} onClick={() => void exportMappings()} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-cyan-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-cyan-600/20 transition-colors hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300">
+                        <svg aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4" /></svg>
+                        Export JSON
+                    </button>
+                </div>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_36px_rgba(148,163,184,0.16)] dark:border-white/5 dark:bg-[#2b3140] dark:shadow-[0_18px_36px_rgba(10,12,18,0.28)]">
@@ -286,9 +327,7 @@ export default function ReplaceSprite() {
                     )}
 
                     <div className="space-y-4">
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs font-semibold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
-                            Disconnect All Async Prefab and convert all target image assets to SpriteFrame before replacing.
-                        </div>
+                        <DisconnectPrefabNotice />
                         <PathInput
                             label="Scene File"
                             value={sceneFilePath}
@@ -328,7 +367,8 @@ export default function ReplaceSprite() {
                                                 type="text"
                                                 value={row.value}
                                                 onChange={(event) => updateMappingRow(row.id, { value: event.target.value })}
-                                                placeholder="BG_MainG or Btn_Close_Normal, Btn_Close_Pressed"
+                                                onBlur={() => updateMappingRow(row.id, { value: stripGameIdPrefix(row.value) })}
+                                                placeholder="BG_MainG or Btn_Close_Normal,Btn_Close_Pressed"
                                                 spellCheck={false}
                                                 className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-xs text-slate-800 placeholder-slate-400 focus:outline-none dark:border-white/5 dark:bg-[#1b2029] dark:text-zinc-100 dark:placeholder-zinc-500"
                                             />

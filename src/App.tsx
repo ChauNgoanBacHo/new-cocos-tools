@@ -10,6 +10,7 @@ import CheckAssets from "./components/CheckAssets";
 import CodeHealth from "./components/CodeHealth";
 import SpinePreview from "./components/SpinePreview";
 import SceneKit from "./components/SceneKit";
+import AddComponent from "./components/AddComponent";
 import ReplaceComponentRef from "./components/ReplaceComponentRef";
 import ReplaceSprite from "./components/ReplaceSprite";
 import EventGraph from "./components/EventGraph";
@@ -19,7 +20,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { ChargeUpLoadingScreen } from "./components/loading/ChargeUpLoadingScreen";
 import brandLogo from "./assets/logo.png";
 
-type TabType = "cheat" | "scene-kit" | "replace-ref" | "replace-sprite" | "event-graph" | "anim" | "sound" | "check-config" | "check-assets" | "code-health" | "spine-preview" | "drive-sync" | "settings";
+type TabType = "cheat" | "scene-kit" | "add-component" | "replace-ref" | "replace-sprite" | "event-graph" | "anim" | "sound" | "check-config" | "check-assets" | "code-health" | "spine-preview" | "drive-sync" | "settings";
 type MenuGroupId = "simulation" | "generators" | "analysis" | "tools";
 
 // Elegant line icons (Heroicons outline, stroke-based) per tab. Defined once and
@@ -44,6 +45,15 @@ const TABS: { id: TabType; label: string; icon: React.ReactNode }[] = [
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 5.5h13v13h-13v-13z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 9h7M8.5 12h4M8.5 15h6" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 3.75v3.5M20.25 8H16.75M8 16.75v3.5M3.75 16H7.25" />
+            </>
+        ),
+    },
+    {
+        id: "add-component",
+        label: "Add Component",
+        icon: (
+            <>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 5.5h8v13h-8zM17.5 8v8M13.5 12h8" />
             </>
         ),
     },
@@ -165,7 +175,7 @@ const MENU_GROUPS: { id: MenuGroupId; label: string; itemIds: TabType[] }[] = [
     {
         id: "simulation",
         label: "Game Layer",
-        itemIds: ["scene-kit", "replace-ref", "replace-sprite"],
+        itemIds: ["scene-kit", "add-component", "replace-ref", "replace-sprite"],
     },
     {
         id: "generators",
@@ -324,6 +334,8 @@ function App() {
                 return <CheatConsole resetSignal={cheatViewResetKey} />;
             case "scene-kit":
                 return <SceneKit />;
+            case "add-component":
+                return <AddComponent />;
             case "replace-ref":
                 return <ReplaceComponentRef />;
             case "replace-sprite":

@@ -10,7 +10,11 @@ export default {
     "./node_modules/preline/dist/*.js",
   ],
   theme: {
-    extend: {},
+    extend: {
+      spacing: {
+        '4.5': '1.125rem',
+      },
+    },
   },
   plugins: [
     formsPlugin,
