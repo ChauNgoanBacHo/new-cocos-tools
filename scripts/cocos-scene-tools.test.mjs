@@ -30,13 +30,52 @@ test('folder dropdown uses Asset Database directories instead of the generic ass
         { uuid: 'a', url: 'db://assets/game/Images' },
         { uuid: 'b', url: 'db://assets/game/UI' },
     ] });
-    const panel = fs.readFileSync(new URL('../cocos-extensions/slot-utilities/panel.js', import.meta.url), 'utf8');
+    const panel = fs.readFileSync(new URL('../cocos-extensions/slot-utilities/folder-panel.js', import.meta.url), 'utf8');
     assert.ok(panel.includes('<ui-select id="folder"'));
     assert.ok(panel.includes('<ui-input id="search"'));
     assert.ok(!panel.includes('<ui-asset'));
     assert.ok(!panel.includes('Use Selection'));
     Editor.Message.request = async (_, method) => method === 'query-scene-mode' ? 'scene' : '';
     await assert.rejects(methods.listImageFolders(), /save the target game scene/);
+});
+
+test('AutoAtlas creates only in direct children with importer defaults and preserves existing atlases', async () => {
+    const root = 'db://assets/game/data/9670_UI_EN';
+    const children = ['Buttons', 'Existing', 'Fail'].map(name => ({ url: `${root}/${name}`, isDirectory: true }));
+    const made = new Map();
+    const creates = [];
+    globalThis.Editor = { Message: { async request(channel, method, value, content, options) {
+        assert.equal(channel, 'asset-db');
+        if (method === 'query-asset-info') return value === root ? { isDirectory: true } : null;
+        if (method === 'query-assets' && value.importer === 'directory') {
+            assert.equal(value.pattern, root + '/*');
+            return [...children, { url: root + '/Buttons/Nested', isDirectory: true }, { url: root + '-other/Outside', isDirectory: true }];
+        }
+        if (method === 'query-assets') {
+            assert.equal(value.importer, 'auto-atlas');
+            if (value.pattern === root + '/Existing/*') return [{ url: root + '/Existing/custom-name.pac' }];
+            return [...made.values()].filter(asset => value.pattern === asset.url.slice(0, asset.url.lastIndexOf('/')) + '/*');
+        }
+        if (method === 'create-asset') {
+            if (value.includes('/Fail/')) throw new Error('Importer failed');
+            assert.deepEqual(JSON.parse(content), { __type__: 'cc.SpriteAtlas' });
+            assert.deepEqual(options, { overwrite: false });
+            creates.push(value);
+            const asset = { uuid: 'atlas-id', url: value };
+            made.set(value, asset);
+            return asset;
+        }
+        if (method === 'query-asset-meta') return { importer: 'auto-atlas' };
+        throw new Error(`Unexpected message ${method}`);
+    } } };
+    const result = await methods.createAutoAtlases(root);
+    assert.equal(result.childFolders, 3);
+    assert.deepEqual(result.created, [root + '/Buttons/auto-atlas.pac']);
+    assert.deepEqual(result.skipped, [root + '/Existing/custom-name.pac']);
+    assert.equal(result.errors.length, 1);
+    await methods.createAutoAtlases(root);
+    assert.equal(creates.length, 1);
+    await assert.rejects(methods.createAutoAtlases('db://assets'), /subfolder/);
 });
 
 test('menu actions have no slash that Creator could interpret as a submenu', () => {

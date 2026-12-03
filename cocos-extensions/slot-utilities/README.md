@@ -13,7 +13,8 @@ Standalone Cocos Creator **3.7.3** editor extension. No npm install or compilati
 - **Disconnect All Prefab**: disconnect in the active scene immediately, without opening a panel. Review Console output and save manually afterward.
 - **Start TS + ESLint**: use the `scripts` folder beside the saved active `.scene`, or the scene's containing folder if no `scripts` folder exists. Start both checkers in watch mode; report file/line diagnostics in Console.
 - **Stop TS + ESLint**: terminate the worker and its watcher, without opening a panel.
-- **Prepare SpriteFrames...**: opens the image conversion panel with Creator's `ui-select` and `ui-input` folder search. Only subfolders inside the saved active scene's containing game folder are queried, not the entire project. Relative folder names, game source path, match count, and the full selected path are displayed. No OS file dialog or pasted paths.
+- **Convert Sprite**: opens the image conversion panel with Creator's `ui-select` and `ui-input` folder search. Only subfolders inside the saved active scene's containing game folder are queried, not the entire project. Relative folder names, game source path, match count, and the full selected path are displayed. No OS file dialog or pasted paths.
+- **Create AutoAtlas**: uses the same folder selector and creates one AutoAtlas per direct child folder, with Creator defaults.
 
 Switching scenes does not automatically move/restart a watcher. Click Start again to explicitly check the new scene's folder. Unsaved scenes and Prefab Mode are rejected. Project-wide assets-root scans remain blocked.
 
@@ -28,16 +29,22 @@ Works on macOS and Windows. Cocos 2.x is not supported.
 - Review the reported disconnected/remaining counts and any errors. Save the scene manually in Creator after checking the hierarchy and references.
 - No automatic save. Use version control or a scene backup before bulk operations. The first failed/unverified unlink stops the batch; earlier successful unlinks remain in the unsaved scene.
 
-## Prepare SpriteFrames
+## Convert Sprite
 
-1. Open the target saved game scene, then **Prepare SpriteFrames...**. Search and choose an image subfolder from the dropdown. Non-folder assets and selections outside the displayed game source are rejected. Close/reopen the panel after switching games to reload the folder list.
-2. Click **Convert Images to SpriteFrame** and confirm. Subfolders are included.
+1. Open the target saved game scene, then **Convert Sprite**. Search and choose an image subfolder from the dropdown. Non-folder assets and selections outside the displayed game source are rejected. Close/reopen the panel after switching games to reload the folder list.
+2. Click **Convert Sprite** and confirm. Subfolders are included.
 3. Update `type: sprite-frame`, set `redirect` to the existing SpriteFrame UUID (or the Creator 3.7.3 `@f9941` subasset ID for a new frame), and set `fixAlphaTransparencyArtifacts: false`.
 4. Existing UUIDs and other meta settings are preserved. The Asset Database reimports images to generate SpriteFrame subassets. Verification requires a real SpriteFrame submeta, matching redirect, and alpha fix off; the original import-default `type` alone is not proof of the effective type.
 
 Only image importer assets inside the specified folder are processed. Selecting the entire `assets` root is blocked. Avoid folders containing Spine pages, normal maps or other textures that should remain textures.
 
 Original metas are backed up before changes in `<project>/temp/slot-utilities/<timestamp>-<id>-metas.json`. An individual failed conversion attempts to restore its original meta; failures include the actual redirect, frame UUID and alpha flag, with the backup path also reported. Successful conversions are not rolled back if another image fails. Results include total images, converted, unchanged and errors counts.
+
+## Create AutoAtlas
+
+Open **Create AutoAtlas**, select a parent such as `data/9670_UI_EN`, and confirm. The extension queries directories through Asset Database and creates `auto-atlas.pac` in each direct child folder only. It does not create an atlas in the selected parent or in grandchildren.
+
+The `.pac` payload contains only `{ "__type__": "cc.SpriteAtlas" }`. Creator generates the UUID, meta and default import settings; no atlas width, padding, compression or filtering settings are overridden. Existing direct-child AutoAtlas assets (even with other filenames) and target filename collisions are skipped, never overwritten. Results list created/skipped assets and individual errors. This creates configuration assets only; it does not build/pack the game.
 
 ## TypeScript / ESLint
 

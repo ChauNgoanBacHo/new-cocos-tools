@@ -44,6 +44,34 @@ function spriteFrameReady(meta) {
 
 exports.methods = {
     open() { Editor.Panel.open(NAME); },
+    openAutoAtlas() { Editor.Panel.open(`${NAME}.auto-atlas`); },
+    createAutoAtlases(value) {
+        return exclusive(async () => {
+            const url = folderUrl(value);
+            const parent = await request('asset-db', 'query-asset-info', url);
+            if (!parent?.isDirectory || parent.readonly) throw new Error('Choose a writable project folder.');
+            const assets = await request('asset-db', 'query-assets', { pattern: `${url}/*`, importer: 'directory' });
+            const isDirectChild = (parentUrl, assetUrl) => typeof assetUrl === 'string' && assetUrl.startsWith(parentUrl + '/') && !assetUrl.slice(parentUrl.length + 1).includes('/');
+            const children = assets.filter(info => info.isDirectory && !info.readonly && isDirectChild(url, info.url));
+            const result = { childFolders: children.length, created: [], skipped: [], errors: [] };
+            for (const child of children) {
+                const target = `${child.url}/auto-atlas.pac`;
+                try {
+                    const existing = await request('asset-db', 'query-assets', { pattern: `${child.url}/*`, importer: 'auto-atlas' });
+                    const atlas = existing.find(info => isDirectChild(child.url, info.url));
+                    if (atlas) { result.skipped.push(atlas.url); continue; }
+                    if (await request('asset-db', 'query-asset-info', target)) { result.skipped.push(target); continue; }
+                    // Let Creator's importer initialize the UUID, meta and current default settings.
+                    const created = await request('asset-db', 'create-asset', target, JSON.stringify({ __type__: 'cc.SpriteAtlas' }, null, 2), { overwrite: false });
+                    if (!created?.uuid) throw new Error('Asset Database did not create the atlas.');
+                    const meta = await request('asset-db', 'query-asset-meta', created.uuid);
+                    if (meta?.importer !== 'auto-atlas') throw new Error('Asset was created but AutoAtlas import could not be verified. Inspect it in Assets before retrying.');
+                    result.created.push(target);
+                } catch (error) { result.errors.push(`${target}: ${error.message}`); }
+            }
+            return result;
+        });
+    },
     async listImageFolders() {
         const root = await currentGameFolder();
         const assets = await request('asset-db', 'query-assets', { pattern: `${root}/**`, importer: 'directory' });

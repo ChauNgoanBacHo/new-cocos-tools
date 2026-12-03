@@ -426,6 +426,30 @@ export class GameDirector${gameId} extends GameDirector {
 }
 
 function createSlotSoundPlayerModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+    if (sourceType === "scene") {
+        return `import { _decorator } from 'cc';
+import { InitConfig, UnifiedSoundDeps, createUnifiedSound } from '../../../../cc-common/cc-sound-lib-v2';
+import { SlotSoundPlayerModule } from '../../../../cc-common/cc30-slot-module/SlotModuleExport';
+import { UnifiedSoundBackendModule } from '../../../../cc-common/cc30-slot-module/Core/SlotSound/UnifiedSoundBackendModule';
+
+const { ccclass } = _decorator;
+@ccclass('SlotSoundPlayerModule${gameId}')
+export class SlotSoundPlayerModule${gameId} extends SlotSoundPlayerModule {
+    protected preferUnifiedSound = true;
+
+    protected createUnifiedBackend(): UnifiedSoundBackendModule {
+        return new UnifiedSoundBackendModule((
+            config: InitConfig,
+            deps: UnifiedSoundDeps
+        ) => {
+            config.bgmVolume = 1;
+            config.sfxVolume = 1;
+            return createUnifiedSound(config, deps);
+        });
+    }
+}
+`;
+    }
     return `${createCocosImport(["_decorator", "log", "sys"], sourceType)}
 ${createSlotModuleImport(["SlotSoundPlayerModule"], sourceType)}
 const { ccclass } = _decorator;
@@ -1560,6 +1584,7 @@ export class SlotButtonNormal${gameId} extends SlotButtonNormal {
             this.isPressed = false;
             this.display.emit(BUTTON_EVENT_${gameId}.CANCEL_HOLD_ANIM);
         }
+        this.isHold = false;
     }
 
     startHoldForAutoSpinAction(): void {

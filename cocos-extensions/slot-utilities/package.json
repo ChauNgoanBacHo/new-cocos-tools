@@ -6,8 +6,13 @@
   "main": "./main.js",
   "panels": {
     "default": {
-      "title": "Prepare SpriteFrames",
+      "title": "Convert Sprite",
       "main": "./panel.js",
+      "size": { "width": 600, "height": 360, "min-width": 440, "min-height": 280 }
+    },
+    "auto-atlas": {
+      "title": "Create AutoAtlas",
+      "main": "./atlas-panel.js",
       "size": { "width": 600, "height": 360, "min-width": 440, "min-height": 280 }
     }
   },
@@ -16,7 +21,8 @@
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Disconnect All Prefab", "message": "disconnect-menu" },
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Start TS + ESLint", "message": "start-current-scene" },
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Stop TS + ESLint", "message": "stop-checks" },
-      { "path": "i18n:menu.extension/Slot Utilities", "label": "Prepare SpriteFrames...", "message": "open" }
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Convert Sprite", "message": "open" },
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Create AutoAtlas", "message": "open-auto-atlas" }
     ],
     "scene": { "script": "./scene.js" },
     "messages": {
@@ -29,7 +35,9 @@
       "start-current-scene": { "methods": ["startCurrentScene"] },
       "disconnect-menu": { "methods": ["disconnectFromMenu"] },
       "validate-image-folder": { "methods": ["validateImageFolder"] },
-      "list-image-folders": { "methods": ["listImageFolders"] }
+      "list-image-folders": { "methods": ["listImageFolders"] },
+      "open-auto-atlas": { "methods": ["openAutoAtlas"] },
+      "create-auto-atlases": { "methods": ["createAutoAtlases"] }
     }
   }
 }
