@@ -113,7 +113,7 @@ Most important files:
   - Adds optional features independently of Starter Kit; currently Super Turbo for Cocos 3.x
   - Scene path determines game ID/project root; three source UUID fields are empty by default and must be entered by the user
   - Finds matching component types in the selected scene and game-local prefabs; UUID inputs are not file paths
-  - Creates four scripts and matching meta files; never overwrites customized existing scripts
+  - Creates four scripts and matching meta files; existing script content is overwritten with current templates, while existing meta files/UUIDs are preserved
 
 - [src/components/CheatConsole.tsx](/Users/fe-tienhuynh/Documents/super-app/src/components/CheatConsole.tsx)
   - Largest and most complex UI

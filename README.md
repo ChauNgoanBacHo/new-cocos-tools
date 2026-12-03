@@ -96,7 +96,7 @@ The feature creates these game-scoped scripts and their `.meta` files without re
 - `scripts/Core/SuperTurboContext{gameId}.ts`
 - `scripts/Core/GameInit{gameId}.ts`
 
-All targets must belong to the selected game folder. The source UUID inputs must be full UUIDs; serialized raw and compressed component UUIDs are supported. Existing customized scripts are not overwritten. Validation failures write nothing; file-write failures attempt to restore all changed files. Existing identical files/meta UUIDs are reused on subsequent runs.
+All targets must belong to the selected game folder. The source UUID inputs must be full UUIDs; serialized raw and compressed component UUIDs are supported. Existing script contents are fully overwritten with the current feature templates and reported as Updated when changed; customized code in these feature scripts is replaced too. Existing meta files and UUIDs are preserved. Validation failures write nothing; file-write failures attempt to restore all changed files, including overwritten scripts. Identical scripts remain Unchanged on subsequent runs.
 
 Close/save the target scene/prefab in Creator before applying changes. The new `superTurboButton` Node property must be assigned separately in Creator. If `SOUND_CONFIG.BTN_SUPERTURBO_ON` is missing, the result reports it without editing SoundConfig. These four templates do not add further reel-speed integrations beyond the supplied Super Turbo code.
 

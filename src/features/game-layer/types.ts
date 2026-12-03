@@ -10,7 +10,7 @@ export interface AddComponentRequest {
 
 export interface AddComponentResult {
     gameId: string;
-    files: Array<{ filePath: string; status: 'created' | 'exists' }>;
+    files: Array<{ filePath: string; status: 'created' | 'updated' | 'exists' }>;
     refs: Array<{ component: SuperTurboRef; filePath: string; replacements: number }>;
     warnings: string[];
 }

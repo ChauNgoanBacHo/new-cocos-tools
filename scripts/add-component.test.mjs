@@ -22,6 +22,7 @@ function load(file) {
 }
 const { addSuperTurbo } = load('electron/handlers/addComponent.ts');
 const { getUuidReplacementPairs } = load('electron/handlers/sceneKit.ts');
+const { createSuperTurboFiles } = load('electron/templates/superTurbo.ts');
 const bases = { TurboButton: 'f4381fc6-9f24-4ff6-9471-f49a2e39fbf1', TurboButtonSwitcher: '9af5336b-738e-4ca0-b133-7f9bdc063d4e', GameInit: '7a13c83b-5d2e-47a6-8096-ffbaa8d0497a' };
 
 function fixture(shared = false) {
@@ -88,7 +89,7 @@ test('wrong final ref aborts before any scripts, metas or target writes', () => 
     } finally { f.cleanup(); }
 });
 
-test('reuses customized files and existing meta UUIDs, rejects invalid UUID inputs', () => {
+test('overwrites customized script content, preserves existing meta UUIDs and rejects invalid UUID inputs', () => {
     const f = fixture();
     try {
         const custom = path.join(f.root, 'scripts/Gui/TurboButton9876.ts');
@@ -97,9 +98,9 @@ test('reuses customized files and existing meta UUIDs, rejects invalid UUID inpu
         const meta = JSON.stringify({ uuid, importer: 'typescript', custom: true });
         fs.writeFileSync(`${custom}.meta`, meta);
         const result = addSuperTurbo(f.request);
-        assert.equal(fs.readFileSync(custom, 'utf8'), '// Custom source');
+        assert.equal(fs.readFileSync(custom, 'utf8'), createSuperTurboFiles('9876').find(file => file.name === 'TurboButton9876').content);
         assert.equal(fs.readFileSync(`${custom}.meta`, 'utf8'), meta);
-        assert.equal(result.files.find(file => file.filePath === custom).status, 'exists');
+        assert.equal(result.files.find(file => file.filePath === custom).status, 'updated');
         const linked = JSON.parse(fs.readFileSync(f.refs.TurboButton, 'utf8'))[0].__type__;
         assert.ok(getUuidReplacementPairs(bases.TurboButton, uuid).some(pair => pair.to === linked));
         f.request.uuids.GameInit = path.resolve('package.json');
@@ -123,6 +124,34 @@ test('write failure rolls back all changed refs and new files', () => {
         for (const [file, content] of f.originals) assert.equal(fs.readFileSync(file, 'utf8'), content);
         assert.ok(!fs.existsSync(path.join(f.root, 'scripts/Core/GameInit9876.ts')));
         assert.ok(!fs.existsSync(path.join(f.root, 'scripts/Gui/TurboButton9876.ts.meta')));
+    } finally { fs.writeFileSync = write; f.cleanup(); }
+});
+
+test('re-running replaces all four existing scripts and restores customized contents if a write fails', () => {
+    const f = fixture();
+    const write = fs.writeFileSync;
+    try {
+        const first = addSuperTurbo(f.request);
+        const scripts = first.files.filter(file => file.filePath.endsWith('.ts'));
+        const metas = new Map(first.files.filter(file => file.filePath.endsWith('.meta')).map(file => [file.filePath, fs.readFileSync(file.filePath, 'utf8')]));
+        const originals = new Map(scripts.map(file => [file.filePath, '// customized existing content that must be completely replaced\n'.repeat(10)]));
+        for (const [file, content] of originals) write(file, content);
+        let failOnce = true;
+        fs.writeFileSync = (file, ...args) => {
+            if (file === scripts[2].filePath && failOnce) { failOnce = false; throw new Error('Existing script write failure'); }
+            return write(file, ...args);
+        };
+        assert.throws(() => addSuperTurbo(f.request), /rolled back/);
+        fs.writeFileSync = write;
+        for (const [file, content] of originals) assert.equal(fs.readFileSync(file, 'utf8'), content);
+        const second = addSuperTurbo(f.request);
+        assert.equal(second.files.filter(file => file.status === 'updated').length, 4);
+        assert.ok(second.refs.every(ref => ref.replacements === 0));
+        for (const template of createSuperTurboFiles('9876')) {
+            const file = path.join(f.root, 'scripts', template.folder, `${template.name}.ts`);
+            assert.equal(fs.readFileSync(file, 'utf8'), template.content);
+        }
+        for (const [file, content] of metas) assert.equal(fs.readFileSync(file, 'utf8'), content);
     } finally { fs.writeFileSync = write; f.cleanup(); }
 });
 

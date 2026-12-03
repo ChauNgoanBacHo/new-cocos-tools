@@ -530,7 +530,7 @@ function createPaylineSymbolModuleTemplate(gameId: string, sourceType: SceneKitS
     return `${createCocosImport(["_decorator"], sourceType)}
 ${createSlotModuleImport(["PayLineInfo", "PaylineSymbolModule", "PayWayInfo"], sourceType)}
 import { GameConstant${gameId} } from '../Utils/GameConstant${gameId}';
-import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass } = _decorator;
 ${createCcClassDecorator("PaylineSymbolModule" + gameId, sourceType)}
 export class PaylineSymbolModule${gameId} extends PaylineSymbolModule {
@@ -538,14 +538,14 @@ export class PaylineSymbolModule${gameId} extends PaylineSymbolModule {
         super.showSpecialSymbolById(symbolId, duration);
         if (symbolId === GameConstant${gameId}.SCATTER_SYMBOL) {
             this.soundPlayer.stopMusic();
-            this.soundPlayer.playSfx(SOUND_CONFIG.SFX_SCATTER_TRIGGER);
+            // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_SCATTER_TRIGGER);
         }
     }
 
     protected showJackpotLine(payLine: PayLineInfo | PayWayInfo, duration?: number): void {
         super.showJackpotLine(payLine, duration);
         this.soundPlayer.stopMusic();
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP_TRIGGER);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP_TRIGGER);
     }
 }
 `;
@@ -746,7 +746,7 @@ function createJackpotWinModuleTemplate(gameId: string, sourceType: SceneKitSour
     return `${createCocosImport(["_decorator", "sp", "tween"], sourceType)}
 ${createSlotModuleImport(["JackpotWinModule"], sourceType)}
 import { UI_JACKPOT_ANIM } from '../DataConfig/AnimConfig${gameId}';
-import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass, property } = _decorator;
 const FADE_DURATION = 0.2;
 ${createCcClassDecorator("JackpotWinModule" + gameId, sourceType)}
@@ -841,22 +841,22 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
 
     // #region Sound
     playSoundStart(): void {
-        this.fadeOutMusic(0.5);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
+        // this.fadeOutMusic(0.5);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
     }
 
     playSoundCountingEnd(): void {
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
     }
 
     playSoundSkip(): void {
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_JP);
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_JP);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
 
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP_END);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_JP_END);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
     }
 
     fadeOutMusic(duration: number): void {
@@ -908,7 +908,7 @@ function createWinEffectModuleTemplate(gameId: string, sourceType: SceneKitSourc
     return `${createCocosImport(["_decorator", "sp", "tween", "Tween"], sourceType)}
 ${createSlotModuleImport(["GameUIEvents", "WinEffectLevelEnum", "WinEffectModule"], sourceType)}
 import { UI_BIGWIN_ANIM } from '../DataConfig/AnimConfig${gameId}';
-import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass, property } = _decorator;
 
 type BigWinAnimAction = 'APPEAR' | 'IDLE' | 'DISAPPEAR';
@@ -1052,7 +1052,8 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     }
 
     geHitSfx(index: number): string | undefined {
-        return SOUND_CONFIG[\`SFX_BIGWIN_HIT_\${index}\`];
+        // return SOUND_CONFIG[\`SFX_BIGWIN_HIT_\${index}\`];
+        return '';
     }
 
     stopLevelSfx(): void {
@@ -1065,12 +1066,12 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     }
 
     playSfxFastBigWin(): void {
-        this.soundPlayer && this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TURBO_BIGWIN);
+        // this.soundPlayer && this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TURBO_BIGWIN);
     }
 
     playSoundStart(): void {
         this.fadeOutMusic(0.5);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN);
         this.resetSoundTime();
         const duration = this.animDuration;
         const timer = { elapsed: 0 };
@@ -1084,7 +1085,7 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     }
 
     playSoundCounting(): void {
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
     }
 
     fadeOutMusic(duration: number): void {
@@ -1109,9 +1110,9 @@ export class WinEffectModule${gameId} extends WinEffectModule {
     }
 
     playSoundCountingEnd(): void {
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN);
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
     }
     // #endregion Sound
 
@@ -1124,7 +1125,7 @@ export class WinEffectModule${gameId} extends WinEffectModule {
 
     finish(): void {
         this.stopLevelSfx();
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN_END);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN_END);
         
         this._skippable = false;
         this._isUpdating = false;
@@ -1136,7 +1137,7 @@ export class WinEffectModule${gameId} extends WinEffectModule {
         this._tweenFinish = tween(this)
             .delay(this.delayHideTime)
             .call(() => {
-                this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN_END);
+                // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN_END);
                 this.fadeInMusic(0.5);
                 if (this.bigWinEffect) {
                     this.bigWinEffect.setAnimation(0, this.getBigWinEffectAnimName(this._currentTitle, 'DISAPPEAR'), false);
@@ -1160,7 +1161,7 @@ function createTotalWinModuleTemplate(gameId: string, sourceType: SceneKitSource
     return `${createCocosImport(["_decorator", "sp", "tween"], sourceType)}
 ${createSlotModuleImport(["TotalWinModule"], sourceType)}
 import { UI_TOTALWIN_ANIM } from '../DataConfig/AnimConfig${gameId}';
-import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass, property } = _decorator;
 const WIN_LEVEL = [0, 30, 80];
 type TotalWinAnimAction = 'APPEAR' | 'IDLE' | 'DISAPPEAR';
@@ -1229,7 +1230,7 @@ export class TotalWinModule${gameId} extends TotalWinModule {
     startUpdateWinAmount(): void {
         if (this.level > 0) {
             super.startUpdateWinAmount();
-            this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true, 1.5);
+            // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true, 1.5);
             return;
         }
         this._lbWinAmount.string = this.moneyFormatter.formatMoney(this._totalWinAmount);
@@ -1243,17 +1244,17 @@ export class TotalWinModule${gameId} extends TotalWinModule {
     // #region Sound
     playSoundStart(): void {
         this.fadeOutMusic(0.5);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TOTALWIN);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TOTALWIN);
     }
 
     playSoundEnd(): void {
-        const isPlayFull = this.level == MAX_TOTAL_WIN_LEVEL && !this._hasSkip;
-        if (!isPlayFull) {
-            this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_TOTALWIN);
-            this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TOTALWIN_END);
-        }
+        // const isPlayFull = this.level == MAX_TOTAL_WIN_LEVEL && !this._hasSkip;
+        // if (!isPlayFull) {
+        //     this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_TOTALWIN);
+        //     this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TOTALWIN_END);
+        // }
 
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
     }
 
     playSoundSkip(): void {
@@ -1263,8 +1264,8 @@ export class TotalWinModule${gameId} extends TotalWinModule {
     }
 
     playSoundCountingEnd(): void {
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
-        this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
     }
 
     fadeOutMusic(duration: number): void {
@@ -1308,7 +1309,7 @@ export class TotalWinModule${gameId} extends TotalWinModule {
     }
 
     exit(_data?: any, _callback?: Function): void {
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
         super.exit(_data, _callback);
     }
     // #endregion Finish Cutscene
@@ -1546,7 +1547,7 @@ function createSlotButtonNormalTemplate(gameId: string, sourceType: SceneKitSour
 ${createGameLogicUiEventsImport(sourceType)}
 ${createSlotModuleImport(["SlotButtonNormal", "SPIN_BUTTON_STATE_ENUM"], sourceType)}
 import { BUTTON_EVENT_${gameId} } from "../DataConfig/EventConfig${gameId}";
-import { SOUND_CONFIG } from "../DataConfig/SoundConfig${gameId}";
+// import { SOUND_CONFIG } from "../DataConfig/SoundConfig${gameId}";
 
 const { ccclass } = _decorator;
 const DELAY_LOADING_TIME = 0.3;
@@ -1556,6 +1557,7 @@ export class SlotButtonNormal${gameId} extends SlotButtonNormal {
     _tweenDelayTime = null;
 
     onTouchStart(): void {
+        this.isHold = false;
         if (!this.holdToAutoSpin || this.hasPromotion) {
             return;
         }
@@ -1584,14 +1586,13 @@ export class SlotButtonNormal${gameId} extends SlotButtonNormal {
             this.isPressed = false;
             this.display.emit(BUTTON_EVENT_${gameId}.CANCEL_HOLD_ANIM);
         }
-        this.isHold = false;
     }
 
     startHoldForAutoSpinAction(): void {
         this.holdAction = () => {
             this.gameLogic.emit(GameLogicUIEvents.START_AUTO_SPIN);
             if (this.buttonModel.state === SPIN_BUTTON_STATE_ENUM.SPINNING) {
-                this.soundPlayer.playSfx(SOUND_CONFIG.BTN_AUTO);
+                // this.soundPlayer.playSfx(SOUND_CONFIG.BTN_AUTO);
             }
             this.holdAction = null;
             this.isHold = true;
@@ -1634,7 +1635,7 @@ function createWinAmountModuleTemplate(gameId: string, sourceType: SceneKitSourc
     return `${createCocosImport(["Label", "Node", "Tween", "Vec3", "_decorator", "log", "sp", "tween"], sourceType)}
 ${createSlotModuleImport(["GAME_SPEED_ENUM", "PoolFactoryModule", "SlotGameSettings", "WinAmountModule"], sourceType)}
 import { UI_SUBWINAMOUNT_ANIM, UI_WIN_AMOUNT_ANIM } from '../DataConfig/AnimConfig${gameId}';
-import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 import { UI_SUBWINAMOUNT_TIME } from '../DataConfig/TimeConfig${gameId}';
 const { ccclass, property } = _decorator;
 const { inject, fadeOut, setOpacity } = eno;
@@ -1773,7 +1774,7 @@ export class WinAmountModule${gameId} extends WinAmountModule {
     }
 
     playDisappearSound(winLevel: number): void {
-        this.soundPlayer.playSfx(SOUND_CONFIG[\`SFX_WIN_\${winLevel}_IMPACT\`], false, 0.7);
+        // this.soundPlayer.playSfx(SOUND_CONFIG[\`SFX_WIN_\${winLevel}_IMPACT\`]);
     }
     // #end Update WinAmount
 
@@ -1894,10 +1895,10 @@ export class WinAmountModule${gameId} extends WinAmountModule {
         }
         this.hideSubWinEffect();
         this.clearLabel();
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_1);
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_2);
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_3);
-        this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_4);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_1);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_2);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_3);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_4);
     }
 
     stopTweenFade(): void {

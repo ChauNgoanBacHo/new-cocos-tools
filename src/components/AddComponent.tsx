@@ -137,7 +137,7 @@ export default function AddComponent() {
                         {result.refs.map((ref) => <div key={`${ref.component}:${ref.filePath}`} className="flex flex-wrap justify-between gap-2 text-xs text-slate-600 dark:text-zinc-300"><span className="min-w-0 break-all" title={ref.filePath}>{ref.component} · {ref.filePath.replace(/\\/g, '/').split('/').pop()}</span><span>{ref.replacements ? `${ref.replacements} UUID occurrence(s) replaced` : 'Already linked'}</span></div>)}
                     </div>
                     <ul className="m-0 list-none divide-y divide-slate-200 border-t border-slate-200 p-0 dark:divide-zinc-700 dark:border-zinc-700">
-                        {result.files.map((file) => <li key={file.filePath} className="flex min-w-0 items-start justify-between gap-3 py-2.5 text-xs"><span className="break-all font-mono text-slate-600 dark:text-zinc-300">{file.filePath}</span><span className="shrink-0 text-slate-500 dark:text-zinc-400">{file.status === 'created' ? 'Created' : 'Unchanged'}</span></li>)}
+                        {result.files.map((file) => <li key={file.filePath} className="flex min-w-0 items-start justify-between gap-3 py-2.5 text-xs"><span className="break-all font-mono text-slate-600 dark:text-zinc-300">{file.filePath}</span><span className={`shrink-0 ${file.status === 'updated' ? 'font-semibold text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-zinc-400'}`}>{file.status === 'created' ? 'Created' : file.status === 'updated' ? 'Updated' : 'Unchanged'}</span></li>)}
                     </ul>
                 </div>
             )}

@@ -65,8 +65,9 @@ export function addSuperTurbo(request: AddComponentRequest): AddComponentResult 
     for (const file of createSuperTurboFiles(gameId)) {
         const filePath = path.join(root, 'scripts', file.folder, `${file.name}.ts`);
         const current = remember(filePath);
-        if (current === null) changes.set(filePath, file.content);
-        result.files.push({ filePath, status: current === null ? 'created' : 'exists' });
+        const changed = current !== file.content;
+        if (changed) changes.set(filePath, file.content);
+        result.files.push({ filePath, status: current === null ? 'created' : changed ? 'updated' : 'exists' });
         const metaPath = `${filePath}.meta`;
         const existingMeta = remember(metaPath);
         let uuid: string;
