@@ -711,13 +711,47 @@ export class SlotTableModule${gameId} extends SlotTableModule {
 `;
 }
 
+function createNormalGameWriterModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+    return `${createCocosImport(["_decorator"], sourceType)}
+${createSlotModuleImport(["NormalGameWriterModule"], sourceType)}
+const { ccclass } = _decorator;
+${createCcClassDecorator("NormalGameWriterModule" + gameId, sourceType)}
+export class NormalGameWriterModule${gameId} extends NormalGameWriterModule {
+    makeScriptShowResultFinal(): Object[] {
+        const listActions = {
+            '_checkDelayAutoSpin': '',
+        };
+        const listScript = eno.generateScriptAction(listActions);
+        return listScript;
+    }
+}
+`;
+}
+
+function createCommonGameDirectorModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+    const moduleFolder = sourceType === "fire" ? "cc-slot-module" : "cc30-slot-module";
+    return `import { GameModeDirectorModule } from '../../../../cc-common/${moduleFolder}/GameMode/GameModeDirectorModule';
+
+/**
+ * Shared behavior for the Normal and Free directors.
+ */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+export function CommonGameDirectorModule${gameId}<T extends new (...args: any[]) => GameModeDirectorModule>(Base: T) {
+    return class extends Base {
+
+    };
+}
+`;
+}
+
 function createNormalGameDirectorModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `${createCocosImport(["_decorator"], sourceType)}
 ${createSlotModuleImport(["GAME_MODE_ENUM", "NormalGameDirectorModule"], sourceType)}
 import { GAME_EVENT_${gameId} } from '../DataConfig/EventConfig${gameId}';
+import { CommonGameDirectorModule${gameId} } from './CommonGameDirectorModule${gameId}';
 const { ccclass } = _decorator;
 ${createCcClassDecorator("NormalGameDirectorModule" + gameId, sourceType)}
-export class NormalGameDirectorModule${gameId} extends NormalGameDirectorModule {
+export class NormalGameDirectorModule${gameId} extends CommonGameDirectorModule${gameId}(NormalGameDirectorModule) {
     transitionToGameModeWhenResume(mode: number): Promise<void> {
         if (mode === GAME_MODE_ENUM.FREE_GAME) {
             const { freeGameMatrix, matrix } = this.dataStore.playSession;
@@ -725,6 +759,17 @@ export class NormalGameDirectorModule${gameId} extends NormalGameDirectorModule 
         }
         return Promise.resolve();
     }
+
+    delayAutoSpin(): Promise<void> {
+        return Promise.resolve();
+    };
+
+    _checkDelayAutoSpin(): Promise<void> {
+        if (this.gameSettings.isAutoSpin) {
+            return this.delayAction(0.5);
+        }
+        return Promise.resolve();
+    };
 }
 `;
 }
@@ -732,9 +777,10 @@ export class NormalGameDirectorModule${gameId} extends NormalGameDirectorModule 
 function createFreeGameDirectorModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `${createCocosImport(["_decorator"], sourceType)}
 ${createSlotModuleImport(["GAME_MODE_ENUM", "FreeGameDirectorModule"], sourceType)}
+import { CommonGameDirectorModule${gameId} } from './CommonGameDirectorModule${gameId}';
 const { ccclass } = _decorator;
 ${createCcClassDecorator("FreeGameDirectorModule" + gameId, sourceType)}
-export class FreeGameDirectorModule${gameId} extends FreeGameDirectorModule {
+export class FreeGameDirectorModule${gameId} extends CommonGameDirectorModule${gameId}(FreeGameDirectorModule) {
     preResumeFreeTable(data: any): void {
         this.moduleEvent.emit('SYNC_TABLE', data, GAME_MODE_ENUM.FREE_GAME);
     }
@@ -2151,6 +2197,16 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         {
             filePath: path.join(projectRoot, "scripts", "GameMode", `NormalGameDirectorModule${gameId}.ts`),
             content: createNormalGameDirectorModuleTemplate(gameId, sourceType),
+            mode: "overwrite" as const,
+        },
+        {
+            filePath: path.join(projectRoot, "scripts", "GameMode", `NormalGameWriterModule${gameId}.ts`),
+            content: createNormalGameWriterModuleTemplate(gameId, sourceType),
+            mode: "overwrite" as const,
+        },
+        {
+            filePath: path.join(projectRoot, "scripts", "GameMode", `CommonGameDirectorModule${gameId}.ts`),
+            content: createCommonGameDirectorModuleTemplate(gameId, sourceType),
             mode: "overwrite" as const,
         },
         {

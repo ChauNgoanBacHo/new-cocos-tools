@@ -5,11 +5,45 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
-const source = fs.readFileSync('electron/handlers/sceneKit.ts', 'utf8') + '\nexport { createSlotSoundPlayerModuleTemplate, createSlotButtonNormalTemplate, createJackpotWinModuleTemplate, createTotalWinModuleTemplate, createWinEffectModuleTemplate, createWinAmountModuleTemplate, createPaylineSymbolModuleTemplate };';
+const source = fs.readFileSync('electron/handlers/sceneKit.ts', 'utf8') + '\nexport { createSlotSoundPlayerModuleTemplate, createSlotButtonNormalTemplate, createJackpotWinModuleTemplate, createTotalWinModuleTemplate, createWinEffectModuleTemplate, createWinAmountModuleTemplate, createPaylineSymbolModuleTemplate, getBoilerplateFiles };';
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(name => name === 'electron' ? { dialog: {}, ipcMain: { handle() {} } } : require(name), module, module.exports);
 const generate = module.exports.createSlotSoundPlayerModuleTemplate;
+
+test('Starter Kit generates shared director mixin, writer and both directors for each Cocos version', () => {
+    for (const sourceType of ['scene', 'fire']) {
+        for (const gameId of ['9728', '9678']) {
+            const files = module.exports.getBoilerplateFiles(`/game/g${gameId}L.${sourceType}`, gameId, [3, 3, 3, 3, 3], sourceType);
+            const get = name => {
+                const matches = files.filter(file => file.filePath === `/game/scripts/GameMode/${name}${gameId}.ts`);
+                assert.equal(matches.length, 1);
+                assert.equal(matches[0].mode, 'overwrite');
+                const parsed = ts.createSourceFile(`${name}.ts`, matches[0].content, ts.ScriptTarget.Latest);
+                assert.equal(parsed.parseDiagnostics.length, 0);
+                return matches[0].content;
+            };
+            const common = get('CommonGameDirectorModule');
+            assert.ok(common.includes(`export function CommonGameDirectorModule${gameId}<T extends new (...args: any[]) => GameModeDirectorModule>(Base: T)`));
+            assert.ok(common.includes(`cc-common/${sourceType === 'fire' ? 'cc-slot-module' : 'cc30-slot-module'}/GameMode/GameModeDirectorModule`));
+            const normal = get('NormalGameDirectorModule');
+            const free = get('FreeGameDirectorModule');
+            for (const [content, base] of [[normal, 'NormalGameDirectorModule'], [free, 'FreeGameDirectorModule']]) {
+                assert.ok(content.includes(`extends CommonGameDirectorModule${gameId}(${base})`));
+                assert.ok(content.includes(`from './CommonGameDirectorModule${gameId}'`));
+                assert.ok(content.includes(sourceType === 'fire' ? '@ccclass\n' : `@ccclass('${base}${gameId}')`));
+            }
+            assert.ok(normal.includes(`GAME_EVENT_${gameId}.PRE_RESUME_FREE_GAME_MATRIX`));
+            assert.ok(normal.includes('if (this.gameSettings.isAutoSpin)'));
+            assert.ok(normal.includes('return this.delayAction(0.5);'));
+            assert.ok(normal.includes('delayAutoSpin(): Promise<void>'));
+            assert.ok(free.includes("this.moduleEvent.emit('SYNC_TABLE', data, GAME_MODE_ENUM.FREE_GAME);"));
+            const writer = get('NormalGameWriterModule');
+            assert.ok(writer.includes("'_checkDelayAutoSpin': ''"));
+            assert.ok(writer.includes('eno.generateScriptAction(listActions)'));
+        }
+    }
+});
 
 test('PaylineSymbolModule keeps superclass calls and music stops without optional SFX', () => {
     for (const sourceType of ['scene', 'fire']) {
