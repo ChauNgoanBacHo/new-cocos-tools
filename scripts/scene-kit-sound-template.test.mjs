@@ -39,8 +39,16 @@ test('Starter Kit generates shared director mixin, writer and both directors for
             assert.ok(normal.includes('delayAutoSpin(): Promise<void>'));
             assert.ok(free.includes("this.moduleEvent.emit('SYNC_TABLE', data, GAME_MODE_ENUM.FREE_GAME);"));
             const writer = get('NormalGameWriterModule');
-            assert.ok(writer.includes("'_checkDelayAutoSpin': ''"));
-            assert.ok(writer.includes('eno.generateScriptAction(listActions)'));
+            assert.ok(writer.includes('const listScript = super.makeScriptResumeNormalGame();'));
+            assert.ok(writer.includes('listScript.unshift({'));
+            assert.ok(writer.includes('command: "_resumeWallet"'));
+            assert.ok(writer.includes('const listAction = super.makeScriptShowResultFinal();'));
+            assert.ok(writer.includes('listAction.push({'));
+            assert.ok(writer.includes('command: "_checkDelayAutoSpin"'));
+            assert.ok(!writer.includes('eno.generateScriptAction'));
+            assert.ok(normal.includes('GAME_MODE_ENUM, GameUIEvents, NormalGameDirectorModule'));
+            assert.ok(normal.includes('const resumeWinAmount = winAmount || this.dataStore.getResumeWinAmount();'));
+            assert.ok(normal.includes('return this.eventManager.emit(GameUIEvents.WIN_AMOUNT.SYNC_WIN_AMOUNT, resumeWinAmount);'));
         }
     }
 });

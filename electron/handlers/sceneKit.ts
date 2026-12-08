@@ -717,12 +717,20 @@ ${createSlotModuleImport(["NormalGameWriterModule"], sourceType)}
 const { ccclass } = _decorator;
 ${createCcClassDecorator("NormalGameWriterModule" + gameId, sourceType)}
 export class NormalGameWriterModule${gameId} extends NormalGameWriterModule {
-    makeScriptShowResultFinal(): Object[] {
-        const listActions = {
-            '_checkDelayAutoSpin': '',
-        };
-        const listScript = eno.generateScriptAction(listActions);
+    makeScriptResumeNormalGame(): Object[] {
+        const listScript = super.makeScriptResumeNormalGame();
+        listScript.unshift({
+            command: "_resumeWallet",
+        });
         return listScript;
+    }
+
+    makeScriptShowResultFinal(): Object[] {
+        const listAction = super.makeScriptShowResultFinal();
+        listAction.push({
+            command: "_checkDelayAutoSpin",
+        });
+        return listAction;
     }
 }
 `;
@@ -746,7 +754,7 @@ export function CommonGameDirectorModule${gameId}<T extends new (...args: any[])
 
 function createNormalGameDirectorModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `${createCocosImport(["_decorator"], sourceType)}
-${createSlotModuleImport(["GAME_MODE_ENUM", "NormalGameDirectorModule"], sourceType)}
+${createSlotModuleImport(["GAME_MODE_ENUM", "GameUIEvents", "NormalGameDirectorModule"], sourceType)}
 import { GAME_EVENT_${gameId} } from '../DataConfig/EventConfig${gameId}';
 import { CommonGameDirectorModule${gameId} } from './CommonGameDirectorModule${gameId}';
 const { ccclass } = _decorator;
@@ -756,6 +764,14 @@ export class NormalGameDirectorModule${gameId} extends CommonGameDirectorModule$
         if (mode === GAME_MODE_ENUM.FREE_GAME) {
             const { freeGameMatrix, matrix } = this.dataStore.playSession;
             this.eventManager.emit(GAME_EVENT_${gameId}.PRE_RESUME_FREE_GAME_MATRIX, freeGameMatrix || matrix);
+        }
+        return Promise.resolve();
+    }
+
+    _resumeWinAmount(winAmount): Promise<void> {
+        const resumeWinAmount = winAmount || this.dataStore.getResumeWinAmount();
+        if (resumeWinAmount) {
+            return this.eventManager.emit(GameUIEvents.WIN_AMOUNT.SYNC_WIN_AMOUNT, resumeWinAmount);
         }
         return Promise.resolve();
     }
