@@ -1,7 +1,7 @@
 {
-  "version": 1,
-  "mappings": [
-    { "path": "GameMode/BG_MainG", "value": "BG_MainG" },
-    { "path": "UIManager/BackToLobbyButton/Button", "value": "Btn_Home_Normal,Btn_Home_Pressed,Btn_Home_Hover,Btn_Home_Disable" }
+  "version": 2,
+  "groups": [
+    { "name": "BigSprite", "mappings": [{ "path": "GameMode/BG_MainG", "value": "BG_MainG" }] },
+    { "name": "MainUI", "mappings": [{ "path": "UIManager/BackToLobbyButton/Button", "value": "Btn_Home_Normal,Btn_Home_Pressed,Btn_Home_Hover,Btn_Home_Disable" }] }
   ]
 }

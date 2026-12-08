@@ -1,0 +1,284 @@
+{
+  "version": 2,
+  "groups": [
+    {
+      "name": "BigSprites",
+      "mappings": [
+        {
+          "path": "GameMode/BG_MainG",
+          "value": "BG_MainG"
+        },
+        {
+          "path": "GameMode/BoardG",
+          "value": "BoardG"
+        }
+      ]
+    },
+    {
+      "name": "MainUI",
+      "mappings": [
+        {
+          "path": "UIManager/NormalSpinButton/Text_Spin",
+          "value": "Text_Spin"
+        },
+        {
+          "path": "UIManager/BackToLobbyButton/Button",
+          "value": "Btn_Home_Normal,Btn_Home_Pressed,Btn_Home_Hover,Btn_Home_Disable"
+        },
+        {
+          "path": "UIManager/SettingButton",
+          "value": "Btn_Menu_Normal,Btn_Menu_Pressed,Btn_Menu_Hover,Btn_Menu_Disable"
+        },
+        {
+          "path": "UIManager/TurboButton/Display/ButtonOff",
+          "value": "Btn_TurboOff_Normal,Btn_TurboOff_Pressed,Btn_TurboOff_Hover,Btn_TurboOff_Disable"
+        },
+        {
+          "path": "UIManager/TurboButton/Display/ButtonOn",
+          "value": "Btn_TurboOn_Normal,Btn_TurboOn_Pressed,Btn_TurboOn_Hover,Btn_TurboOn_Disable"
+        },
+        {
+          "path": "UIManager/Bet/Frame_TotalBet",
+          "value": "Frame_TotalBet"
+        },
+        {
+          "path": "UIManager/Bet/BetIncrease",
+          "value": "Btn_Plus_Normal,Btn_Plus_Pressed,Btn_Plus_Hover,Btn_Plus_Disable"
+        },
+        {
+          "path": "UIManager/Bet/BetDecrease",
+          "value": "Btn_Minus_Normal,Btn_Minus_Pressed,Btn_Minus_Hover,Btn_Minus_Disable"
+        },
+        {
+          "path": "UIManager/ExtraBet/ExtraBetIncrease",
+          "value": "Btn_Plus_Normal,Btn_Plus_Pressed,Btn_Plus_Hover,Btn_Plus_Disable"
+        },
+        {
+          "path": "UIManager/ExtraBet/ExtraBetDecrease",
+          "value": "Btn_Minus_Normal,Btn_Minus_Pressed,Btn_Minus_Hover,Btn_Minus_Disable"
+        }
+      ]
+    },
+    {
+      "name": "PromotionUI",
+      "mappings": [
+        {
+          "path": "UIManager/IconPromotion",
+          "value": "Icon_Promotion"
+        }
+      ]
+    },
+    {
+      "name": "TutorialUI",
+      "mappings": [
+        {
+          "path": "UIManager/TrialModeTag",
+          "value": "Tag_DemoMode"
+        },
+        {
+          "path": "UIManager/TrialModePrefab/ButtonBack",
+          "value": "Btn_RealPlay_Normal,Btn_RealPlay_Pressed,Btn_RealPlay_Hover,Btn_RealPlay_Disable"
+        }
+      ]
+    },
+    {
+      "name": "Info",
+      "mappings": [
+        {
+          "path": "PopupControl/InfoPanel/BG",
+          "value": "Panel_L"
+        },
+        {
+          "path": "PopupControl/InfoPanel/TrialButton",
+          "value": "Btn_FreePlay_Normal,Btn_FreePlay_Pressed,Btn_FreePlay_Hover,Btn_FreePlay_Disable"
+        },
+        {
+          "path": "PopupControl/InfoPanel/preBtn",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/InfoPanel/nextBtn",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/JackpotHistoryPopup/container/Buttons/btnNext",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/JackpotHistoryPopup/container/Buttons/btnBack",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/PanelS_Half",
+          "value": "Panel_L"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/RecordView/Buttons/btnNext",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/RecordView/Buttons/btnBack",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/Controller/PrevModeBtn",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/Controller/NextModeBtn",
+          "value": "Btn_Next_Normal,Btn_Next_Pressed,Btn_Next_Hover,Btn_Next_Disable"
+        }
+      ]
+    },
+    {
+      "name": "Popups",
+      "mappings": [
+        {
+          "path": "PopupControl/InfoPanel/exitBtn",
+          "value": "Btn_Close_Normal,Btn_Close_Pressed,Btn_Close_Hover,Btn_Close_Disable"
+        },
+        {
+          "path": "PopupControl/SettingPanel/PanelS_Half_L",
+          "value": "Panel_S"
+        },
+        {
+          "path": "PopupControl/SettingPanel/PanelS_Half_R",
+          "value": "Panel_S"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Title_Setting",
+          "value": "Title_Settings"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/BtnBack",
+          "value": "Btn_Close_Normal,Btn_Close_Pressed,Btn_Close_Hover,Btn_Close_Disable"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/Music",
+          "value": "Line_Music"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/Music/Checkmark",
+          "value": "Icon_Tick"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/SFX",
+          "value": "Line_Sound"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/SFX/Checkmark",
+          "value": "Icon_Tick"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/JackpotHistoryBtn",
+          "value": "Btn_JPHistory_Normal,Btn_JPHistory_Pressed,Btn_JPHistory_Hover,Btn_JPHistory_Disable"
+        },
+        {
+          "path": "PopupControl/SettingPanel/Container/Buttons/BetHistoryBtn",
+          "value": "Btn_BetHistory_Normal,Btn_BetHistory_Pressed,Btn_BetHistory_Hover,Btn_BetHistory_Disable"
+        },
+        {
+          "path": "PopupControl/JackpotHistoryPopup/container/Buttons/btnClose",
+          "value": "Btn_Close_Normal,Btn_Close_Pressed,Btn_Close_Hover,Btn_Close_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/RecordView/Buttons/btnClose",
+          "value": "Btn_Close_Normal,Btn_Close_Pressed,Btn_Close_Hover,Btn_Close_Disable"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/Controller/BackBtn",
+          "value": "Btn_Close_Normal,Btn_Close_Pressed,Btn_Close_Hover,Btn_Close_Disable"
+        },
+        {
+          "path": "PopupControl/TutorialPopup/PanelS_Half_L",
+          "value": "Panel_S"
+        },
+        {
+          "path": "PopupControl/TutorialPopup/PanelS_Half_R",
+          "value": "Panel_S"
+        },
+        {
+          "path": "PopupControl/TutorialPopup/Title_Message",
+          "value": "Title_Notification"
+        },
+        {
+          "path": "PopupControl/TutorialPopup/LayoutContent/LayoutBtn/BtnCancel",
+          "value": "Btn_Cancel_Normal,Btn_Cancel_Pressed,Btn_Cancel_Hover,Btn_Cancel_Disable"
+        },
+        {
+          "path": "PopupControl/TutorialPopup/LayoutContent/LayoutBtn/BtnConfirm",
+          "value": "Btn_Confirm_Normal,Btn_Confirm_Pressed,Btn_Confirm_Hover,Btn_Confirm_Disable"
+        },
+        {
+          "path": "DialogMessage/PanelS_Half_L",
+          "value": "Panel_S"
+        },
+        {
+          "path": "DialogMessage/Title_Message",
+          "value": "Title_Notification"
+        },
+        {
+          "path": "DialogMessage/LayoutContent/LayoutBtn/BtnCancel",
+          "value": "Btn_Cancel_Normal,Btn_Cancel_Pressed,Btn_Cancel_Hover,Btn_Cancel_Disable"
+        },
+        {
+          "path": "DialogMessage/LayoutContent/LayoutBtn/BtnConfirm",
+          "value": "Btn_Confirm_Normal,Btn_Confirm_Pressed,Btn_Confirm_Hover,Btn_Confirm_Disable"
+        },
+        {
+          "path": "UIManager/InfoButton",
+          "value": "Btn_Info_Normal,Btn_Info_Pressed,Btn_Info_Hover,Btn_Info_Disable"
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "mappings": [
+        {
+          "path": "PopupControl/JackpotHistoryPopup/container/RecordView/BGTable",
+          "value": "Table_JPHistory"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/RecordView/Table_BetHistory",
+          "value": "Table_BetHistory"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/RecordView/Title_BetHistory",
+          "value": "Title_BetHistory"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/Title_BetDetail",
+          "value": "Title_BetDetail"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinNormalGame/Bg_1",
+          "value": "Bg_1"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinNormalGame/Icon",
+          "value": "Icon_NormalG"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinFreeGame/Bg_1",
+          "value": "Bg_1"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinFreeGame/Icon",
+          "value": "Icon_FreeG"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinJackpot/Bg_1",
+          "value": "Bg_1"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/GameMode/ItemWinJackpot/Icon",
+          "value": "Icon_Jackpot"
+        },
+        {
+          "path": "PopupControl/BetHistory/Container/DetailView/SummaryView/ItemWinTotal/Bg_1",
+          "value": "Bg_2"
+        }
+      ]
+    }
+  ]
+}

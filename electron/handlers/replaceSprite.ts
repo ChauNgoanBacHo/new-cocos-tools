@@ -184,6 +184,7 @@ function findNodes(objects: CocosObject[], target: string, defaultRootPath: stri
         return pathCandidates.some((candidate) => currentPath === candidate || currentPath.endsWith(`/${candidate}`));
     });
     if (pathMatches.length > 0) return pathMatches;
+    if (normalizedTarget.includes('/')) return [];
 
     return nodes.filter((node) => getNodeName(node) === targetName);
 }
@@ -253,6 +254,7 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
     const textureOnlyAssets = assetScan.textureOnlyAssets;
     const details: ReplacementDetail[] = [];
     let replacedCount = 0;
+    const replacedNodes = new Set<CocosObject>();
     const unasyncPrefabCount = 0;
 
     for (const mapping of mappings) {
@@ -267,6 +269,7 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
         }
 
         for (const node of nodes) {
+            if (replacedNodes.has(node)) continue;
             const components = getNodeComponents(sceneData, node);
             const uiTransform = components.find((component) => component.__type__ === "cc.UITransform");
             const sprite = components.find((component) => component.__type__ === "cc.Sprite");
@@ -302,6 +305,7 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
                         applySimpleTrimmedSpriteSettings(sprite, uiTransform, normalSpriteFrame);
                     }
                     replacedCount += 1;
+                    replacedNodes.add(node);
                     details.push({
                         mapping: mapping.raw,
                         nodePath,
@@ -339,6 +343,7 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
                         applySimpleTrimmedSpriteSettings(sprite, uiTransform, normalSpriteFrame);
                     }
                     replacedCount += 1;
+                    replacedNodes.add(node);
                     details.push({
                         mapping: mapping.raw,
                         nodePath,
@@ -389,6 +394,7 @@ function replaceSprites(sceneFilePath: string, gameIdInput: string, mappingsInpu
             sprite._spriteFrame = createSpriteFrameRef(spriteFrame.uuid);
             applySimpleTrimmedSpriteSettings(sprite, uiTransform, spriteFrame);
             replacedCount += 1;
+            replacedNodes.add(node);
             details.push({
                 mapping: mapping.raw,
                 nodePath,

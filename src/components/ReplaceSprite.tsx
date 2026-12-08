@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Folder, Trash2 } from "lucide-react";
 import { useStoredState } from "../hooks/useStoredState";
 import DisconnectPrefabNotice from "./DisconnectPrefabNotice";
 import { exportSpriteMappingJson, parseSpriteMappingJson } from "../features/game-layer/sprite-mapping-json";
+import { buildSpriteMappingTree, type SpriteMappingBranch } from "../features/game-layer/sprite-mapping-tree";
+import default9686Json from '../../replace-sprite-9686.json?raw';
+import default9691Json from '../../replace-sprite-9691.json?raw';
 
 interface ReplaceSpriteResult {
     sceneFilePath: string;
@@ -25,9 +29,11 @@ interface MappingRow {
     id: string;
     path: string;
     value: string;
+    group?: string;
+    portrait?: boolean;
 }
 
-const DEFAULT_MAPPING_ROWS: MappingRow[] = [
+const LEGACY_MAPPING_ROWS: MappingRow[] = [
     { id: "bg-main-g", path: "GameMode/BG_MainG", value: "BG_MainG" },
     { id: "board-g", path: "GameMode/BoardG", value: "BoardG" },
     { id: "text-spin", path: "UIManager/NormalSpinButton/Text_Spin", value: "Text_Spin" },
@@ -99,23 +105,30 @@ function inferGameId(filePath: string) {
     return getFileName(filePath).match(/g?(\d{4})/i)?.[1] ?? "";
 }
 
-function createMappingRow(): MappingRow {
-    return {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        path: "",
-        value: "",
-    };
+function mergeDefaultMappingRows(cases: Array<Omit<MappingRow, 'id'>>) {
+    const seen = new Set<string>();
+    return cases.map(row => ({ ...row, id: '' })).map(normalizeMappingRowValue).filter(row => {
+        const key = JSON.stringify([row.path, row.value]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).map((row, index) => ({ ...row, id: `default-${index}` }));
 }
 
 function createDefaultMappingRows() {
-    return DEFAULT_MAPPING_ROWS.map(normalizeMappingRowValue);
+    return mergeDefaultMappingRows([...parseSpriteMappingJson(default9691Json), ...LEGACY_MAPPING_ROWS, ...parseSpriteMappingJson(default9686Json).map(row => ({ ...row, portrait: true }))]);
+}
+
+function isLegacyDefault(rows: MappingRow[]) {
+    const signature = (items: MappingRow[]) => JSON.stringify(items.map(normalizeMappingRowValue).map(row => JSON.stringify([row.path, row.value, row.group || ''])).sort());
+    const previousDefault = mergeDefaultMappingRows([...parseSpriteMappingJson(default9686Json), ...LEGACY_MAPPING_ROWS]);
+    return signature(rows) === signature(LEGACY_MAPPING_ROWS) || signature(rows) === signature(previousDefault);
 }
 
 function stripGameIdPrefix(value: string) {
     return value
         .split(",")
         .map((item) => item.trim().replace(/^\d{4}_/, ""))
-        .filter(Boolean)
         .join(",");
 }
 
@@ -124,7 +137,10 @@ function stripDefaultNodeRoot(path: string) {
 }
 
 function normalizeMappingRowValue(row: MappingRow): MappingRow {
-    return { ...row, path: stripDefaultNodeRoot(row.path), value: stripGameIdPrefix(row.value) };
+    const normalized = { ...row, path: stripDefaultNodeRoot(row.path), value: stripGameIdPrefix(row.value) };
+    const matches = (candidate: { path: string; value: string }) => stripDefaultNodeRoot(candidate.path) === normalized.path && stripGameIdPrefix(candidate.value) === normalized.value;
+    const portrait = row.portrait ?? (parseSpriteMappingJson(default9686Json).some(matches) && ![...parseSpriteMappingJson(default9691Json), ...LEGACY_MAPPING_ROWS].some(matches));
+    return portrait ? { ...normalized, portrait: true } : normalized;
 }
 
 function serializeMappingRows(rows: MappingRow[]) {
@@ -184,10 +200,60 @@ function PathInput({
     );
 }
 
+function MappingBranch({ branch, update, remove }: {
+    branch: SpriteMappingBranch<MappingRow>;
+    update: (id: string, patch: Partial<MappingRow>) => void;
+    remove: (id: string) => void;
+}) {
+    const inputClass = 'w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs text-slate-800 focus:border-cyan-500 focus:outline-none dark:border-white/10 dark:bg-[#1b2029] dark:text-zinc-100';
+    return <>
+        {branch.rows.map(row => {
+            const states = row.value.split(',');
+            const isButton = states.length > 1;
+            const name = row.path.split('/').pop() || '';
+            return <div key={row.id} className="grid min-w-0 grid-cols-1 items-start gap-2 border-b border-slate-200 py-2 dark:border-white/5 xl:grid-cols-[minmax(160px,0.8fr)_145px_minmax(0,2fr)_32px]">
+                <input key={row.path} aria-label={`Node path ${row.id}`} title={row.path} defaultValue={name} spellCheck={false} className={inputClass} onBlur={event => {
+                    const value = event.target.value.trim();
+                    const path = value.includes('/') ? stripDefaultNodeRoot(value) : branch.path ? `${branch.path}/${value}` : value;
+                    if (path !== row.path) update(row.id, { path });
+                }} />
+                <fieldset aria-label={`Asset type for ${row.path || 'new mapping'}`} className="flex h-8 min-w-0 items-center gap-3 text-xs text-slate-600 dark:text-zinc-300">
+                    {['Sprite', 'Button'].map(type => <label key={type} className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input type="radio" name={`type-${row.id}`} value={type} checked={isButton === (type === 'Button')} className="h-3.5 w-3.5 accent-cyan-500" onChange={() => update(row.id, { value: type === 'Button' ? [states[0], '', '', ''].join(',') : states[0] })} />{type}
+                    </label>)}
+                </fieldset>
+                <div className={isButton ? 'grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-4' : 'min-w-0'}>
+                    {(isButton ? ['Normal', 'Pressed', 'Hover', 'Disable'] : ['Asset']).map((label, index) => <label key={label} className="block min-w-0 text-left text-[10px] text-slate-500 dark:text-zinc-400">
+                        {isButton && <span className="mb-1 block">{label}</span>}
+                        <input aria-label={`${label} for ${row.path || 'new mapping'}`} value={states[index] || ''} spellCheck={false} className={inputClass} onChange={event => {
+                            const values = Array.from({ length: isButton ? 4 : 1 }, (_, i) => states[i] || '');
+                            values[index] = event.target.value;
+                            update(row.id, { value: values.join(',') });
+                        }} onBlur={() => update(row.id, { value: stripGameIdPrefix(row.value) })} />
+                    </label>)}
+                </div>
+                <button type="button" onClick={() => remove(row.id)} title="Remove mapping" aria-label={`Remove ${row.path || 'mapping'}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-600 hover:bg-red-100 dark:text-red-300 dark:hover:bg-red-500/10"><Trash2 size={15} /></button>
+            </div>;
+        })}
+        {branch.children.map(child => <details key={child.path} open className="min-w-0 border-b border-slate-200 [&[open]>summary>svg:first-child]:rotate-0 dark:border-white/10">
+            <summary title={child.path} className="flex min-w-0 cursor-pointer list-none items-center gap-2 py-2.5 text-left text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden dark:text-zinc-100">
+                <ChevronDown size={15} className="shrink-0 -rotate-90" />
+                <Folder size={16} className="shrink-0 text-cyan-600 dark:text-cyan-300" />
+                <span className="min-w-0 break-all">{child.name}</span>
+                <span className="ml-auto text-xs font-normal text-slate-500 dark:text-zinc-400">{child.count}</span>
+            </summary>
+            <div className="min-w-0 border-l border-cyan-500/25 pl-2 sm:pl-4">
+                <MappingBranch branch={child} update={update} remove={remove} />
+            </div>
+        </details>)}
+    </>;
+}
+
 export default function ReplaceSprite() {
     const [sceneFilePath, setSceneFilePath] = useStoredState<string>("replace-sprite-scene-file", "");
     const [gameId, setGameId] = useStoredState<string>("replace-sprite-game-id", "");
     const [mappingRows, setMappingRows, mappingsReady] = useStoredState<MappingRow[]>("replace-sprite-mapping-rows", createDefaultMappingRows());
+    const [includePortrait, setIncludePortrait, portraitReady] = useStoredState<boolean>('replace-sprite-include-portrait', false);
     const importInput = useRef<HTMLInputElement>(null);
     const mappingsNormalized = useRef(false);
     const [result, setResult] = useState<ReplaceSpriteResult | null>(null);
@@ -199,15 +265,17 @@ export default function ReplaceSprite() {
 
     const resolvedGameId = gameId.trim() || inferGameId(sceneFilePath);
     const safeMappingRows = Array.isArray(mappingRows) ? mappingRows : createDefaultMappingRows();
-    const mappings = serializeMappingRows(safeMappingRows);
-    const mappingCount = safeMappingRows.filter((row) => row.path.trim()).length;
+    const activeMappingRows = safeMappingRows.filter(row => includePortrait || !row.portrait);
+    const mappings = serializeMappingRows(activeMappingRows);
+    const mappingCount = activeMappingRows.filter((row) => row.path.trim()).length;
+    const mappingTree = buildSpriteMappingTree(activeMappingRows);
 
     useEffect(() => {
         if (!mappingsReady || mappingsNormalized.current) return;
         mappingsNormalized.current = true;
         setMappingRows((prev) => {
             const rows = (Array.isArray(prev) ? prev : createDefaultMappingRows()).map(normalizeMappingRowValue);
-            return rows;
+            return isLegacyDefault(rows) ? createDefaultMappingRows() : rows;
         });
     }, [mappingsReady, setMappingRows]);
 
@@ -216,7 +284,9 @@ export default function ReplaceSprite() {
             if (file.size > 5 * 1024 * 1024) throw new Error('JSON file must be smaller than 5 MB.');
             const rows = parseSpriteMappingJson(await file.text());
             if (!window.confirm(`Replace the current mapping list with ${rows.length} imported row(s)?`)) return;
-            setMappingRows(rows.map(row => ({ ...row, id: crypto.randomUUID() })));
+            const imported = rows.map(row => normalizeMappingRowValue({ ...row, id: crypto.randomUUID() }));
+            setMappingRows(imported);
+            setIncludePortrait(imported.some(row => row.portrait));
             setResult(null);
             setStatus({ type: 'success', message: `Imported ${rows.length} mapping row(s).` });
         } catch (error) {
@@ -226,9 +296,9 @@ export default function ReplaceSprite() {
 
     const exportMappings = async () => {
         try {
-            const json = exportSpriteMappingJson(safeMappingRows.filter(row => row.path.trim() || row.value.trim()));
+            const json = exportSpriteMappingJson(activeMappingRows.filter(row => row.path.trim() || row.value.trim()));
             const saved = await window.electronAPI.replaceSprite.exportJson(json);
-            if (saved) setStatus({ type: 'success', message: `Exported ${safeMappingRows.filter(row => row.path.trim()).length} mapping row(s).` });
+            if (saved) setStatus({ type: 'success', message: `Exported ${mappingCount} mapping row(s).` });
         } catch (error) {
             setStatus({ type: 'error', message: error instanceof Error ? error.message : 'Could not export JSON.' });
         }
@@ -254,6 +324,7 @@ export default function ReplaceSprite() {
         setIsLoading(true);
         setStatus({ type: null, message: "" });
         try {
+            exportSpriteMappingJson(activeMappingRows);
             const nextResult = await window.electronAPI.replaceSprite.run(sceneFilePath, resolvedGameId, mappings);
             setResult(nextResult);
             setStatus({
@@ -271,10 +342,6 @@ export default function ReplaceSprite() {
 
     const updateMappingRow = (id: string, patch: Partial<MappingRow>) => {
         setMappingRows((prev) => (Array.isArray(prev) ? prev : createDefaultMappingRows()).map((row) => (row.id === id ? { ...row, ...patch } : row)));
-    };
-
-    const addMappingRow = () => {
-        setMappingRows((prev) => [...(Array.isArray(prev) ? prev : createDefaultMappingRows()), createMappingRow()]);
     };
 
     const removeMappingRow = (id: string) => {
@@ -345,66 +412,23 @@ export default function ReplaceSprite() {
                             onChange={setGameId}
                         />
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
-                            <label className="pt-1 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
-                                Mapping List <span className="text-red-500">*</span>
-                            </label>
-                            <div className="space-y-3">
-                                <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] gap-2 px-1 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-500 md:grid">
-                                    <div>Node Path</div>
-                                    <div>Asset Value</div>
-                                    <div />
-                                </div>
-                                <div className="space-y-2">
-                                    {safeMappingRows.map((row) => (
-                                        <div key={row.id} className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px]">
-                                            <input
-                                                type="text"
-                                                value={row.path}
-                                                onChange={(event) => updateMappingRow(row.id, { path: event.target.value })}
-                                                placeholder="GameMode/BG_MainG"
-                                                spellCheck={false}
-                                                className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-xs text-slate-800 placeholder-slate-400 focus:outline-none dark:border-white/5 dark:bg-[#1b2029] dark:text-zinc-100 dark:placeholder-zinc-500"
-                                            />
-                                            <input
-                                                type="text"
-                                                value={row.value}
-                                                onChange={(event) => updateMappingRow(row.id, { value: event.target.value })}
-                                                onBlur={() => updateMappingRow(row.id, { value: stripGameIdPrefix(row.value) })}
-                                                placeholder="BG_MainG or Btn_Close_Normal,Btn_Close_Pressed"
-                                                spellCheck={false}
-                                                className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-xs text-slate-800 placeholder-slate-400 focus:outline-none dark:border-white/5 dark:bg-[#1b2029] dark:text-zinc-100 dark:placeholder-zinc-500"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => removeMappingRow(row.id)}
-                                                title="Remove row"
-                                                aria-label="Remove row"
-                                                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-500 transition-all hover:bg-red-100 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20">
-                                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5.5h6V7M9 10.5v6M15 10.5v6M8 7l.6 12h6.8L16 7" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={addMappingRow}
-                                        className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-cyan-300/50 bg-cyan-50 px-4 py-2 text-xs font-semibold text-cyan-700 transition-all hover:bg-cyan-100 dark:border-cyan-300/20 dark:bg-cyan-400/10 dark:text-cyan-200 dark:hover:bg-cyan-400/15">
-                                        Add Row
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={resetDefaultMappingRows}
-                                        className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 transition-all hover:bg-slate-100 dark:border-white/5 dark:bg-[#1b2029] dark:text-zinc-300 dark:hover:bg-[#232938]">
-                                        Reset Default
-                                    </button>
-                                </div>
-                                <p className="text-left text-xs text-slate-500 dark:text-zinc-400">
-                                    Node path is relative to <span className="font-mono text-cyan-600 dark:text-cyan-300">Canvas/Director</span>. Asset value is prefixed by game id; multiple button states can be separated with <span className="font-mono">,</span>.
-                                </p>
+                        <div className="min-w-0 space-y-3 border-t border-slate-200 pt-4 dark:border-white/10">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h3 className="text-left text-xs font-semibold uppercase text-slate-600 dark:text-zinc-400">Mapping List <span className="text-red-500">*</span></h3>
+                                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-600 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 dark:text-zinc-300">
+                                    <span>Portrait</span>
+                                    <span className="relative inline-flex h-6 w-11 shrink-0">
+                                        <input type="checkbox" role="switch" aria-label="Portrait" checked={includePortrait} disabled={!portraitReady || !mappingsReady || isLoading} onChange={event => { setIncludePortrait(event.target.checked); setResult(null); }} className="peer sr-only" />
+                                        <span aria-hidden="true" className="absolute inset-0 rounded-full border border-slate-300 bg-slate-200 transition-colors peer-checked:border-[#7d6df7] peer-checked:bg-[#7d6df7] peer-focus-visible:ring-2 peer-focus-visible:ring-[#9b8cff] peer-focus-visible:ring-offset-2 dark:border-white/15 dark:bg-[#171c26] dark:peer-focus-visible:ring-offset-[#2b3140]" />
+                                        <span aria-hidden="true" className="pointer-events-none absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+                                    </span>
+                                </label>
+                            </div>
+                            <div className="min-w-0">
+                                <MappingBranch branch={mappingTree} update={updateMappingRow} remove={removeMappingRow} />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" onClick={resetDefaultMappingRows} className="rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-zinc-300">Reset Default</button>
                             </div>
                         </div>
                     </div>
@@ -416,7 +440,7 @@ export default function ReplaceSprite() {
                         <button
                             type="button"
                             onClick={() => void handleReplace()}
-                            disabled={isLoading}
+                            disabled={isLoading || !mappingsReady || !portraitReady}
                             className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#7d6df7] px-5 py-3 text-sm font-semibold text-white shadow-[0_14px_30px_rgba(125,109,247,0.25)] transition-all hover:bg-[#6c5ce7] disabled:cursor-not-allowed disabled:opacity-60">
                             {isLoading ? "Replacing..." : "Replace Sprite"}
                         </button>
