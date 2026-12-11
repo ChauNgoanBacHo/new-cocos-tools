@@ -11,6 +11,41 @@ const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(name => name === 'electron' ? { dialog: {}, ipcMain: { handle() {} } } : require(name), module, module.exports);
 const generate = module.exports.createSlotSoundPlayerModuleTemplate;
 
+test('spin templates guard hold state and update arrow state before the base animation', () => {
+    for (const sourceType of ['scene', 'fire']) {
+        const normal = module.exports.createSlotButtonNormalTemplate('9691', sourceType);
+        const parsed = ts.createSourceFile('Button.ts', normal, ts.ScriptTarget.Latest, true);
+        const declaration = parsed.statements.find(ts.isClassDeclaration);
+        const methods = declaration.members.filter(member => ['onTouchStart', 'playHoldAnim'].includes(member.name?.getText(parsed)));
+        const probeCode = ts.transpileModule(`class Probe extends Base { ${methods.map(method => method.getText(parsed)).join('\n')} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        const states = { NORMAL: 0, HOVER: 1, SPINNING: 2, DISABLED: 3 };
+        class Base { onTouchStart() { this.baseCalls++; } }
+        const Probe = new Function('Base', 'SPIN_BUTTON_STATE_ENUM', 'BUTTON_EVENT_9691', probeCode + '\nreturn Probe;')(Base, states, { PLAY_HOLD_ANIM: 'hold' });
+        for (const state of Object.values(states)) {
+            const instance = new Probe();
+            Object.assign(instance, { state, holdToAutoSpin: true, hasPromotion: false, baseCalls: 0, scheduled: 0, emitted: 0,
+                scheduleOnce() { this.scheduled++; }, display: { emit() { instance.emitted++; } } });
+            instance.onTouchStart(); instance.playHoldAnim();
+            const expected = state === states.NORMAL || state === states.HOVER ? 1 : 0;
+            assert.equal(instance.baseCalls, expected);
+            assert.equal(instance.scheduled, expected);
+            assert.equal(instance.emitted, expected);
+        }
+        const files = module.exports.getBoilerplateFiles(`/game/g9691L.${sourceType}`, '9691', [3, 3, 3, 3, 3], sourceType);
+        const spine = files.find(file => file.filePath.endsWith('/SlotButtonSpine9691.ts')).content;
+        const spineAst = ts.createSourceFile('Spine.ts', spine, ts.ScriptTarget.Latest, true);
+        assert.equal(spineAst.parseDiagnostics.length, 0);
+        assert.ok(spine.includes('SlotButtonSpine, SPIN_BUTTON_STATE_ENUM'));
+        assert.ok(spine.includes(sourceType === 'fire' ? 'private arrowDelay: cc.Tween = null!;' : 'private arrowDelay: Tween<Node> = null;'));
+        const spineClass = spineAst.statements.find(ts.isClassDeclaration);
+        const change = spineClass.members.find(member => member.name?.getText(spineAst) === 'onStateChange');
+        assert.equal(change.body.statements[0].getText(spineAst), 'this.lastState = state;');
+        assert.ok(change.body.statements[1].getText(spineAst).includes('this.hideArrow();'));
+        assert.equal(change.body.statements[2].getText(spineAst), 'super.onStateChange(state, isAutoSpin);');
+        assert.ok(change.getText(spineAst).includes('this.canShowArrow() && !this.arrowDelay'));
+    }
+});
+
 test('Starter Kit generates shared director mixin, writer and both directors for each Cocos version', () => {
     for (const sourceType of ['scene', 'fire']) {
         for (const gameId of ['9728', '9678']) {

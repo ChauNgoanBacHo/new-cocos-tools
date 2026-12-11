@@ -1506,13 +1506,14 @@ export class InfoPanel${gameId} extends InfoPanel {
 
 function createSlotButtonSpineTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `${createCocosImport(["_decorator", "Node", "tween", "Tween"], sourceType)}
-${createSlotModuleImport(["SlotButtonSpine"], sourceType)}
+${createSlotModuleImport(["SlotButtonSpine", "SPIN_BUTTON_STATE_ENUM"], sourceType)}
 import { BTN_SPIN_ANIM } from "../DataConfig/AnimConfig${gameId}";
 import { BUTTON_EVENT_${gameId} } from "../DataConfig/EventConfig${gameId}";
 const { ccclass, property } = _decorator;
 ${createCcClassDecorator("SlotButtonSpine" + gameId, sourceType)}
 export class SlotButtonSpine${gameId} extends SlotButtonSpine {
     @property(Node) arrow: Node = ${createNullInitializer(sourceType)};
+    private arrowDelay: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<Node>"} = ${createNullInitializer(sourceType)};
 
     isHolding: boolean = false;
     speedRotate: number = 1;
@@ -1523,6 +1524,32 @@ export class SlotButtonSpine${gameId} extends SlotButtonSpine {
         this.node.on(BUTTON_EVENT_${gameId}.CANCEL_HOLD_ANIM, this.cancelHoldAnim, this);
         this.rotateIcon();
     };
+
+    private canShowArrow(): boolean {
+        return !this.isHolding && (this.lastState === SPIN_BUTTON_STATE_ENUM.NORMAL || this.lastState === SPIN_BUTTON_STATE_ENUM.HOVER);
+    }
+
+    private hideArrow(): void {
+        this.arrowDelay?.stop();
+        this.arrowDelay = ${createNullInitializer(sourceType)};
+        if (this.arrow) {
+            Tween.stopAllByTarget(this.arrow);
+            this.arrow.active = false;
+        }
+    }
+
+    onStateChange(state: number, isAutoSpin: boolean = false): void {
+        // Base updates lastState after invoking the animation methods.
+        this.lastState = state;
+        if (state !== SPIN_BUTTON_STATE_ENUM.NORMAL && state !== SPIN_BUTTON_STATE_ENUM.HOVER) {
+            this.hideArrow();
+            this.isHolding = false;
+        }
+        super.onStateChange(state, isAutoSpin);
+        if (this.canShowArrow() && !this.arrowDelay) {
+            this.rotateIcon();
+        }
+    }
 
     playAnimSpinToStop(): void {
         if (this.isHolding) {
@@ -1624,14 +1651,17 @@ export class SlotButtonNormal${gameId} extends SlotButtonNormal {
             return;
         }
         const isNormalOrHover = this.state == SPIN_BUTTON_STATE_ENUM.NORMAL || this.state == SPIN_BUTTON_STATE_ENUM.HOVER;
-        if (isNormalOrHover) {
-            this.scheduleOnce(this.playHoldAnim, this.holdTime);
+        if (!isNormalOrHover) {
+            return;
         }
-
+        this.scheduleOnce(this.playHoldAnim, this.holdTime);
         super.onTouchStart();
     }
 
     playHoldAnim(): void {
+        if (this.state !== SPIN_BUTTON_STATE_ENUM.NORMAL && this.state !== SPIN_BUTTON_STATE_ENUM.HOVER) {
+            return;
+        }
         if (this.sfxSpinId) {
             this.soundPlayer?.playSfx(this.sfxSpinId);
         } else {
@@ -2640,6 +2670,24 @@ function replaceUuidRefs(targetFilePathInput: string, oldUuidInput: string, newU
     };
 }
 
+function getClonedSourceVersionReset(projectRoot: string): { filePath: string; content: string } | null {
+    const filePath = path.join(projectRoot, "version.json");
+    if (!fs.existsSync(filePath)) return null;
+
+    const content = fs.readFileSync(filePath, "utf8");
+    let data: unknown;
+    try {
+        data = JSON.parse(content.replace(/^\uFEFF/, ""));
+    } catch {
+        throw new Error(`Invalid JSON in ${filePath}. Fix version.json before running Starter Kit.`);
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const document = data as Record<string, unknown>;
+    if (document.version !== "0.0.5") return null;
+
+    return { filePath, content: `${JSON.stringify({ ...document, version: "0.0.1" }, null, 2)}\n` };
+}
+
 export function registerSceneKitHandler() {
     ipcMain.handle("scene-kit:select-source-file", async (_event, sourceTypeInput?: string) => {
         const sourceType = normalizeSceneKitSourceType(sourceTypeInput);
@@ -2680,12 +2728,13 @@ export function registerSceneKitHandler() {
             throw new Error(`Cannot detect gameId from ${sourceExtension} file name.`);
         }
 
+        const versionReset = getClonedSourceVersionReset(path.dirname(normalizedScenePath));
         return {
             gameId,
             sourceType,
             projectRoot: path.dirname(normalizedScenePath),
             tableFormat,
-            files: getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType).map((file) => ({
+            files: [...getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType), ...(versionReset ? [versionReset] : [])].map((file) => ({
                 filePath: file.filePath,
                 status: fs.existsSync(file.filePath) ? "exists" : "new",
             })),
@@ -2712,6 +2761,8 @@ export function registerSceneKitHandler() {
             throw new Error(`Cannot detect gameId from ${sourceExtension} file name.`);
         }
 
+        const projectRoot = path.dirname(normalizedScenePath);
+        const versionReset = getClonedSourceVersionReset(projectRoot);
         const results: BoilerplateFileResult[] = [];
         for (const file of getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType)) {
             if (fs.existsSync(file.filePath)) {
@@ -2736,9 +2787,12 @@ export function registerSceneKitHandler() {
             ensureTypescriptMetaFile(file.filePath);
             results.push({ filePath: file.filePath, status: "created" });
         }
-        const projectRoot = path.dirname(normalizedScenePath);
         results.push(...patchReelPrefabRefs(projectRoot, gameId, sourceType));
         results.push(...patchStarterKitScriptRefs(normalizedScenePath, projectRoot, gameId, sourceType));
+        if (versionReset) {
+            fs.writeFileSync(versionReset.filePath, versionReset.content, "utf8");
+            results.push({ filePath: versionReset.filePath, status: "updated" });
+        }
         const mergedResults = mergeBoilerplateFileResults(results);
 
         return {

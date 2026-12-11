@@ -83,6 +83,12 @@ Test with `npm run test:updater`. The current test pair is the local `0.5.12` bu
 - The key path is exported from shell `$RUNNER_TEMP` through `$GITHUB_ENV`. Do not put `${{ runner.temp }}` in job-level `env`; GitHub rejected that context there.
 - End-to-end installation from `0.5.12` to `0.5.13` has not yet been confirmed by the user. Build success alone is not confirmation that auto-update installation succeeded.
 
+## Starter Kit: Clone Version
+
+Running Starter Kit checks `version.json` next to the selected `.scene` or `.fire` file. The cloned base version `0.0.5` is reset to `0.0.1`, preserving other JSON fields and the existing meta file. Missing files and other versions are not changed. The updated version file appears in the result list; preview does not write it. Invalid JSON is reported before scripts are generated.
+
+Verify with `node --test scripts/scene-kit-version.test.mjs`.
+
 ## Add Component: Super Turbo
 
 Open **Game Layer -> Add Component**, select **Super Turbo**, and choose the game's Cocos 3.x scene. Its path determines the game ID and project root.
