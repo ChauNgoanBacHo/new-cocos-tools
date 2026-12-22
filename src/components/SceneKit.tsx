@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStoredState } from "../hooks/useStoredState";
+import type { BigWinTemplateMode } from '../features/game-layer/types';
 
 type SceneKitSourceType = "scene" | "fire";
 
@@ -50,6 +51,7 @@ export default function SceneKit() {
     const [firePath, setFirePath] = useStoredState<string>("scene-kit-fire-path", "");
     const [sourceType, setSourceType] = useStoredState<SceneKitSourceType>("scene-kit-source-type", "scene");
     const [tableFormat, setTableFormat] = useStoredState<string>("scene-kit-table-format", "3,3,3,3,3");
+    const [bigWinTemplate, setBigWinTemplate, bigWinReady] = useStoredState<BigWinTemplateMode>('scene-kit-big-win-template', 'step-by-step');
     const [preview, setPreview] = useState<BoilerplatePreview | null>(null);
     const [result, setResult] = useState<BoilerplateResult | null>(null);
     const [status, setStatus] = useState<{ type: "success" | "error" | null; message: string }>({
@@ -87,6 +89,7 @@ export default function SceneKit() {
         nextSourcePath = activeSourcePath,
         nextTableFormat = tableFormat,
         nextSourceType: SceneKitSourceType = sourceType,
+        nextBigWinTemplate: BigWinTemplateMode = bigWinTemplate,
     ) => {
         if (!nextSourcePath.trim()) {
             resetPreviewState();
@@ -103,7 +106,7 @@ export default function SceneKit() {
         setResult(null);
         setStatus({ type: null, message: "" });
         try {
-            const nextPreview = await window.electronAPI.sceneKit.previewBoilerplate(nextSourcePath, nextTableFormat, nextSourceType);
+            const nextPreview = await window.electronAPI.sceneKit.previewBoilerplate(nextSourcePath, nextTableFormat, nextSourceType, nextBigWinTemplate);
             setPreview(nextPreview);
         } catch (error: any) {
             setPreview(null);
@@ -144,7 +147,7 @@ export default function SceneKit() {
         setIsLoading(true);
         setStatus({ type: null, message: "" });
         try {
-            const nextResult = await window.electronAPI.sceneKit.createBoilerplate(activeSourcePath, tableFormat, sourceType);
+            const nextResult = await window.electronAPI.sceneKit.createBoilerplate(activeSourcePath, tableFormat, sourceType, bigWinTemplate);
             setResult(nextResult);
             setPreview({
                 gameId: nextResult.gameId,
@@ -324,6 +327,23 @@ export default function SceneKit() {
                             />
                         </div>
 
+                        <fieldset disabled={isLoading || !bigWinReady} className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+                            <legend className="sr-only">Big Win</legend>
+                            <span aria-hidden="true" className="text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-400">Big Win</span>
+                            <div className="flex flex-wrap gap-x-6 gap-y-3 py-2">
+                                {([{ value: 'step-by-step', label: 'Next Level (New)' }, { value: 'skip-to-final', label: 'Skip to Final (Old)' }] as const).map(option => (
+                                    <label key={option.value} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 dark:text-zinc-200">
+                                        <input type="radio" name="big-win-template" value={option.value} checked={bigWinTemplate === option.value} onChange={() => {
+                                            setBigWinTemplate(option.value);
+                                            setResult(null);
+                                            if (activeSourcePath.trim()) void handlePreview(activeSourcePath, tableFormat, sourceType, option.value);
+                                        }} className="h-4 w-4 accent-[#7d6df7]" />
+                                        {option.label}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
                         {preview && (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left dark:border-white/5 dark:bg-[#1b2029]">
@@ -397,7 +417,7 @@ export default function SceneKit() {
                         <button
                             type="button"
                             onClick={() => void handleCreate()}
-                            disabled={isLoading || !activeSourcePath.trim()}
+                            disabled={isLoading || !bigWinReady || !activeSourcePath.trim()}
                             className="flex-1 cursor-pointer rounded-xl bg-[#7d6df7] px-6 py-3.5 text-sm font-bold text-white shadow-sm shadow-[#7d6df7]/25 transition-all hover:bg-[#9387ff] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-500">
                             Create Boilerplate
                         </button>

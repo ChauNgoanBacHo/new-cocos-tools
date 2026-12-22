@@ -11,6 +11,52 @@ const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(name => name === 'electron' ? { dialog: {}, ipcMain: { handle() {} } } : require(name), module, module.exports);
 const generate = module.exports.createSlotSoundPlayerModuleTemplate;
 
+test('new Big Win is default, advances one level per click and retains legacy as an explicit option', () => {
+    for (const sourceType of ['scene', 'fire']) {
+        const files = module.exports.getBoilerplateFiles(`/game/g9691L.${sourceType}`, '9691', [3, 3, 3, 3, 3], sourceType);
+        const content = files.find(file => file.filePath.endsWith('/WinEffectModule9691.ts')).content;
+        const parsed = ts.createSourceFile('WinEffect.ts', content, ts.ScriptTarget.Latest, true);
+        assert.equal(parsed.parseDiagnostics.length, 0);
+        assert.ok(content.includes('const SKIP_CONFIG ='));
+        assert.ok(content.includes('class WinEffectModule9691'));
+        assert.ok(content.includes('CLICK_DELAY: 0.5'));
+        assert.ok(!content.includes('9728'));
+        const declaration = parsed.statements.find(ts.isClassDeclaration);
+        const method = declaration.members.find(member => member.name?.getText(parsed) === 'onClick');
+        const callbacks = [];
+        const chain = { delay() { return this; }, call(callback) { callbacks.push(callback); return this; }, start() { return { stop() {} }; } };
+        const methodCode = ts.transpileModule(`class Probe { ${method.getText(parsed)} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        const Probe = new Function('tween', 'cc', 'WinEffectLevelEnum', 'SOUND_DURATION', 'SKIP_CONFIG', methodCode + '\nreturn Probe;')(() => chain, { tween: () => chain }, { BIG: 0, MEGA: 1, SUPER: 2 }, { 0: 4.2, 1: 9.8 }, { COUNT_DURATION: 0.3, PULSE_DELAY: 8 / 60, PULSE_HALF_DURATION: 0.12 });
+        const instance = new Probe();
+        const levels = [], amounts = [];
+        Object.assign(instance, { _isUpdating: true, _skippable: true, changingLevel: false, _currentTitle: 0, endWinEffectLevel: 2,
+            content: { winAmount: 10000 }, _megaWinAmount: 100, _superWinAmount: 1000,
+            playSoundSkip() {}, setWinAmount(value) { amounts.push(value); },
+            changeTitle(value) { this._currentTitle = value; levels.push(value); },
+            startSoundClock() {}, startUpdateWinAmount() { this._skippable = true; },
+            countAmount(...args) { amounts.push(args); } });
+        instance.onClick();
+        assert.deepEqual(levels, [1]); assert.deepEqual(amounts, [100]);
+        instance.onClick(); assert.deepEqual(levels, [1]);
+        callbacks.shift()(); instance.onClick();
+        assert.deepEqual(levels, [1, 2]); assert.deepEqual(amounts, [100, 1000]);
+        callbacks.shift()(); instance.onClick();
+        assert.deepEqual(amounts[2], [10000, 0.3, true]);
+        const legacy = module.exports.createWinEffectModuleTemplate('9691', sourceType, 'skip-to-final');
+        assert.ok(!legacy.includes('SKIP_CONFIG'));
+        assert.ok(legacy.includes('super.updateCurrentTitle();'));
+        if (sourceType === 'fire') {
+            assert.ok(content.includes('cc.Tween = null!;'));
+            assert.ok(content.includes('getScale(new cc.Vec3())'));
+            assert.ok(content.includes('scaleX: this.amountScale.x * SKIP_CONFIG.PULSE_SCALE'));
+            assert.ok(!content.includes('Tween<Node>'));
+            assert.ok(!content.includes('node.scale.clone()'));
+        } else {
+            assert.ok(content.includes('node.scale.clone()'));
+        }
+    }
+});
+
 test('spin templates guard hold state and update arrow state before the base animation', () => {
     for (const sourceType of ['scene', 'fire']) {
         const normal = module.exports.createSlotButtonNormalTemplate('9691', sourceType);
@@ -133,7 +179,7 @@ test('WinAmountModule keeps appear sound and instant-speed guard with optional c
 
 test('WinEffectModule disables optional SFX while preserving timing and Cocos conventions', () => {
     for (const sourceType of ['scene', 'fire']) {
-        const content = module.exports.createWinEffectModuleTemplate('9678', sourceType);
+        const content = module.exports.createWinEffectModuleTemplate('9678', sourceType, 'skip-to-final');
         const parsed = ts.createSourceFile('WinEffect.ts', content, ts.ScriptTarget.Latest);
         assert.equal(parsed.parseDiagnostics.length, 0);
         const declaration = parsed.statements.find(ts.isClassDeclaration);

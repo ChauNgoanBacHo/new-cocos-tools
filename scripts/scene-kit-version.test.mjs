@@ -76,3 +76,28 @@ test('malformed version JSON fails before creating any scripts', async () => fix
     assert.equal(fs.existsSync(path.join(root, 'scripts')), false);
     assert.equal(fs.readFileSync(version, 'utf8'), '{bad JSON');
 }));
+
+test('Big Win selection reaches preview and generation; switching keeps the script UUID', async () => {
+    for (const sourceType of ['scene', 'fire']) await fixture(async root => {
+        const scene = path.join(root, `g9691L.${sourceType}`);
+        fs.writeFileSync(scene, '[]'); writeRequiredReelMeta(root);
+        const target = path.join(root, 'scripts', 'Cutscene', 'WinEffectModule9691.ts');
+        const create = mode => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType, mode);
+        const preview = await handlers.get('scene-kit:preview-boilerplate')(null, scene, undefined, sourceType);
+        assert.equal(preview.bigWinTemplate, 'step-by-step');
+        assert.equal(fs.existsSync(target), false);
+        const result = await create(undefined);
+        assert.equal(result.bigWinTemplate, 'step-by-step');
+        assert.ok(fs.readFileSync(target, 'utf8').includes('SKIP_CONFIG'));
+        const meta = fs.readFileSync(target + '.meta', 'utf8');
+        await create('skip-to-final');
+        assert.ok(!fs.readFileSync(target, 'utf8').includes('SKIP_CONFIG'));
+        assert.equal(fs.readFileSync(target + '.meta', 'utf8'), meta);
+        const previous = fs.readFileSync(target, 'utf8');
+        await assert.rejects(() => create('typo'), /Invalid Big Win template/);
+        assert.equal(fs.readFileSync(target, 'utf8'), previous);
+        await create('step-by-step');
+        assert.ok(fs.readFileSync(target, 'utf8').includes('SKIP_CONFIG'));
+        assert.equal(fs.readFileSync(target + '.meta', 'utf8'), meta);
+    });
+});

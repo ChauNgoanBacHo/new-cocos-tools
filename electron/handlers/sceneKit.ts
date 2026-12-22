@@ -2,6 +2,7 @@ import { dialog, ipcMain } from "electron";
 import fs from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
+import type { BigWinTemplateMode } from '../../src/features/game-layer/types';
 
 interface BoilerplateFileResult {
     filePath: string;
@@ -20,6 +21,12 @@ interface ComponentRefReplacement {
 }
 
 type SceneKitSourceType = "scene" | "fire";
+
+function normalizeBigWinTemplate(value?: string): BigWinTemplateMode {
+    if (value === undefined || value === 'step-by-step') return 'step-by-step';
+    if (value === 'skip-to-final') return value;
+    throw new Error('Invalid Big Win template.');
+}
 
 const UUID_BASE64_KEY_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -966,7 +973,451 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
 `;
 }
 
-function createWinEffectModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+function createWinEffectModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene", bigWinTemplate: BigWinTemplateMode = "step-by-step") {
+    if (bigWinTemplate === "skip-to-final") return createLegacyWinEffectModuleTemplate(gameId, sourceType);
+    return `${createCocosImport(["_decorator", "sp", "tween", "Tween", "Node", "Vec3"], sourceType)}
+${createSlotModuleImport(["GameUIEvents", "WinEffectLevelEnum", "WinEffectModule"], sourceType)}
+import { UI_BIGWIN_ANIM } from '../DataConfig/AnimConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+const { ccclass, property } = _decorator;
+
+const DELAY_APPEAR_ANIM = 0.3;
+const SKIP_CONFIG = {
+    COUNT_DURATION: 0.3,
+    CLICK_DELAY: 0.5,
+    PULSE_DELAY: 8 / 60,
+    PULSE_SCALE: 1.08,
+    PULSE_HALF_DURATION: 0.12,
+};
+type BigWinAnimAction = 'APPEAR' | 'IDLE' | 'DISAPPEAR';
+const BIG_WIN_ANIM_KEY_BY_TITLE = ['BW', 'MW', 'SMW'];
+const SOUND_DURATION = {
+    [WinEffectLevelEnum.BIG]: 4.2,
+    [WinEffectLevelEnum.MEGA]: 9.8,
+    [WinEffectLevelEnum.SUPER]: 17.3,
+}
+
+${createCcClassDecorator("WinEffectModule" + gameId, sourceType)}
+export class WinEffectModule${gameId} extends WinEffectModule {
+    @property(sp.Skeleton) bigWinEffect: sp.Skeleton = ${createNullInitializer(sourceType)};
+    private mixTime = 0.2;
+    private playingLevelSfx: ${createNullableStringField(sourceType)};
+    private endWinEffectLevel: WinEffectLevelEnum = WinEffectLevelEnum.BIG;
+    private bigWinSoundTime: number = 0;
+    private _tweenSound: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<{ elapsed: number }>"} = ${createNullInitializer(sourceType)};
+    private changingLevel = false;
+    private countStartTween: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<Node>"} = ${createNullInitializer(sourceType)};
+    private quickShowTween: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<Node>"} = ${createNullInitializer(sourceType)};
+    private amountPulseTween: ${sourceType === "fire" ? createTweenType(sourceType) : "Tween<Node>"} = ${createNullInitializer(sourceType)};
+    private amountScale: Vec3 = Vec3.ONE.clone();
+
+    // #region Base
+    onLoadExtend(): void {
+        super.onLoadExtend();
+        this.amountScale = ${sourceType === "fire" ? "this._lbWinAmount.node.getScale(new cc.Vec3())" : "this._lbWinAmount.node.scale.clone()"};
+        this.setMix();
+    }
+
+    startParticle(): void {
+        if (this._isShowNormalEffect) {
+            this.coinsEffect.emit('SHOW_COINS_EFFECT', 0);
+        }
+        if (this._isShowFastEffect) {
+            this.coinsEffect.emit('START_TURBO_COIN');
+        }
+    }
+
+    stopParticle(): void {
+        this.coinsEffect.emit('HIDE_ALL_COINS_EFFECTS');
+    }
+
+    getBigWinAnimKey(titleIndex: number): any {
+        return BIG_WIN_ANIM_KEY_BY_TITLE[titleIndex] ?? 'BW';
+    }
+
+    getBigWinEffectAnimName(titleIndex: number, action: BigWinAnimAction): string {
+        const animKey = \`\${this.getBigWinAnimKey(titleIndex)}_\${action}\` as keyof typeof UI_BIGWIN_ANIM;
+        return UI_BIGWIN_ANIM[animKey];
+    }
+
+    playBigWinAnimation(titleIndex: number): void {
+        if (this.bigWinEffect) {
+            this.bigWinEffect.setAnimation(0, this.getBigWinEffectAnimName(titleIndex, 'APPEAR'), false);
+            this.bigWinEffect.addAnimation(0, this.getBigWinEffectAnimName(titleIndex, 'IDLE'), true);
+        }
+    }
+
+    updateCurrentTitle(): void {
+        if (!this.changingLevel) {
+            this.updateTitleOnSoundTime();
+        }
+    }
+
+    updateTitleOnSoundTime(): void {
+        const soundTime = this.bigWinSoundTime;
+        if (soundTime >= SOUND_DURATION[WinEffectLevelEnum.MEGA] &&
+            this._currentTitle === WinEffectLevelEnum.MEGA &&
+            this.canProcessToLevel(WinEffectLevelEnum.SUPER)) {
+            this.changeTitle(WinEffectLevelEnum.SUPER);
+        } else if (soundTime >= SOUND_DURATION[WinEffectLevelEnum.BIG] &&
+            this._currentTitle === WinEffectLevelEnum.BIG &&
+            this.canProcessToLevel(WinEffectLevelEnum.MEGA)) {
+            this.changeTitle(WinEffectLevelEnum.MEGA);
+        }
+    }
+
+    canProcessToLevel(level: WinEffectLevelEnum): boolean {
+        return this.endWinEffectLevel >= level;
+    }
+
+    setMix(): void {
+        Object.values(WinEffectLevelEnum)
+            .filter(value => typeof value === 'number')
+            .forEach((value) => {
+                const level = value as WinEffectLevelEnum;
+                const disappear = this.getBigWinEffectAnimName(level, 'DISAPPEAR')
+                const idle = this.getBigWinEffectAnimName(level, 'IDLE')
+                const appear = this.getBigWinEffectAnimName(level, 'APPEAR')
+                if (this.bigWinEffect) {
+                    this.bigWinEffect.setMix(appear, disappear, this.mixTime);
+                    this.bigWinEffect.setMix(idle, disappear, this.mixTime);
+                }
+            });
+    }
+
+    showEffectWin(): void {
+        this.stopCountingTasks();
+        this.endWinEffectLevel = this.getEndWinEffectLevel();
+        this.animDuration = SOUND_DURATION[this.endWinEffectLevel] - this.delayHideTime;
+        this.playBigWinAnimation(WinEffectLevelEnum.BIG);
+        this._isShowNormalEffect = true;
+        this.winInfo.active = true;
+        if (this.overlayNode) {
+            this.overlayNode.active = true;
+        }
+
+        this.playSoundStart();
+
+        this.initValue();
+        this.countStartTween = tween(this.node)
+            .delay(DELAY_APPEAR_ANIM)
+            .call(() => {
+                this.countStartTween = ${createNullInitializer(sourceType)};
+                this.startParticle();
+                this.startUpdateWinAmount();
+            })
+            .start();
+    }
+
+    getEndWinEffectLevel(): WinEffectLevelEnum {
+        const megaWinAmount = this.content.totalBet * this.megaRate;
+        const superWinAmount = this.content.totalBet * this.superRate;
+
+        if (this.content.winAmount >= superWinAmount) {
+            return WinEffectLevelEnum.SUPER;
+        }
+        if (this.content.winAmount >= megaWinAmount) {
+            return WinEffectLevelEnum.MEGA;
+        }
+        return WinEffectLevelEnum.BIG;
+    }
+    // #endregion Base
+
+    // #region Start Cutscene
+    enter(): void {
+        this.eventManager.emit(GameUIEvents.WIN_AMOUNT.CLEAR_WIN_AMOUNT);
+        eno.setOpacity(this.winAmount, 255);
+        super.enter();
+    }
+
+    changeTitle(index: number): void {
+        const isTransform = index !== this._currentTitle;
+        this._currentTitle = index;
+        this._winEffectLevel = index;
+        this.coinsEffect.emit('HIDE_COINS_EFFECT', index - 1);
+        this.coinsEffect.emit('SHOW_COINS_EFFECT', index);
+        this.playBigWinAnimation(index);
+        if (isTransform && this._isUpdating) {
+            if (this.changingLevel) {
+                this.playSkipAmountPulse();
+            } else {
+                this.countCurrentLevel();
+            }
+        }
+        if (!this._speedUp) {
+            this.playLevelSfx(index);
+        }
+    }
+    // #endregion Start Cutscene
+
+    // #region Sound
+    playLevelSfx(level: number): void {
+        const hitSfx = this.geHitSfx(level);
+        if (hitSfx) {
+            this.soundPlayer.playSfx(hitSfx);
+        }
+    }
+
+    geHitSfx(_index: number): string | undefined {
+        // return SOUND_CONFIG[\`SFX_BIGWIN_HIT_\${_index}\`];
+        return '';
+    }
+
+    stopLevelSfx(): void {
+        if (this.playingLevelSfx == null) {
+            return;
+        }
+
+        this.soundPlayer.stopSfx(this.playingLevelSfx);
+        this.playingLevelSfx = ${createEmptyStringValue(sourceType)};
+    }
+
+    playSfxFastBigWin(): void {
+        // this.soundPlayer && this.soundPlayer.playSfx(SOUND_CONFIG.SFX_TURBO_BIGWIN);
+    }
+
+    playSoundStart(): void {
+        this.fadeOutMusic(0.5);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN);
+        this.resetSoundTime();
+        this.startSoundClock();
+    }
+
+    private startSoundClock(): void {
+        this._tweenSound?.stop();
+        const timer = { elapsed: this.bigWinSoundTime };
+        this._tweenSound = tween(timer)
+            .to(Math.max(0.01, this.animDuration - timer.elapsed), { elapsed: this.animDuration }, {
+                onUpdate: () => {
+                    this.bigWinSoundTime = timer.elapsed;
+                }
+            })
+            .start();
+    }
+
+    playSoundCounting(): void {
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING, true);
+    }
+
+    fadeOutMusic(duration: number): void {
+        const isFadable = !this.soundPlayer.isMuteMusic && this.soundPlayer.isEnableBGM;
+        if (isFadable) {
+            this.soundPlayer.fadeMusicTo(duration, 0);
+        } else {
+            this.soundPlayer.setMusicVolume(0);
+        }
+    }
+
+    fadeInMusic(duration: number): void {
+        const isFadable = !this.soundPlayer.isMuteMusic && this.soundPlayer.isEnableBGM;
+        if (isFadable) {
+            this.soundPlayer.fadeMusicTo(duration, 1);
+        }
+    }
+
+    playSoundSkip(): void {
+        this.unscheduleAllCallbacks();
+        this.stopLevelSfx();
+    }
+
+    playSoundCountingEnd(): void {
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_COUNTING);
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_COUNTING_END);
+    }
+    // #endregion Sound
+
+    // #region Finish Cutscene
+    resetSoundTime(): void {
+        this.bigWinSoundTime = 0;
+        this._tweenSound?.stop();
+        this._tweenSound = ${createNullInitializer(sourceType)};
+    }
+
+    finish(): void {
+        if (!this._isUpdating) {
+            return;
+        }
+        this.countStartTween?.stop();
+        this.countStartTween = ${createNullInitializer(sourceType)};
+        this.quickShowTween?.stop();
+        this.quickShowTween = ${createNullInitializer(sourceType)};
+        this._tweenMoney?.stop();
+        this._tweenMoney = ${createNullInitializer(sourceType)};
+        this.changingLevel = false;
+        this.stopAmountPulse();
+        this.stopLevelSfx();
+        // this.soundPlayer.playSfx(SOUND_CONFIG.SFX_BIGWIN_END);
+
+        this._skippable = false;
+        this._isUpdating = false;
+        this.updateCurrentTitle();
+        this._lbWinAmount.string = this.moneyFormatter.formatMoney(this.content.winAmount)
+        Tween.stopAllByTarget(this.winAmount);
+        this.resetSoundTime();
+        this.stopParticle();
+        this._tweenFinish = tween(this)
+            .delay(this.delayHideTime)
+            .call(() => {
+                // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_BIGWIN_END);
+                this.fadeInMusic(0.5);
+                if (this.bigWinEffect) {
+                    this.bigWinEffect.setAnimation(0, this.getBigWinEffectAnimName(this._currentTitle, 'DISAPPEAR'), false);
+                }
+            })
+            .delay(1)
+            .call(() => eno.fadeOut(this.winAmount, 0.2))
+            .delay(0.2)
+            .call(() => {
+                this._lbWinAmount.string = '';
+                this.exit();
+            })
+            .start();
+    }
+    // #endregion Finish Cutscene
+
+    bindQuickShow(): void {
+        this._skippable = false;
+        this.quickShowTween?.stop();
+        this.quickShowTween = ${createNullInitializer(sourceType)};
+    }
+
+    onClick(): void {
+        if (!this._isUpdating || !this._skippable || this.changingLevel) {
+            return;
+        }
+        this.playSoundSkip();
+        this._skippable = false;
+        this.changingLevel = true;
+        this.countStartTween?.stop();
+        this.countStartTween = ${createNullInitializer(sourceType)};
+        this._tweenMoney?.stop();
+        this._tweenMoney = ${createNullInitializer(sourceType)};
+        this._tweenSound?.stop();
+
+        if (this._currentTitle >= this.endWinEffectLevel) {
+            this.countAmount(this.content.winAmount, SKIP_CONFIG.COUNT_DURATION, true);
+            return;
+        }
+
+        const nextLevel = this._currentTitle + 1;
+        const threshold = nextLevel === WinEffectLevelEnum.MEGA ? this._megaWinAmount : this._superWinAmount;
+        this.setWinAmount(Math.min(this.content.winAmount, threshold));
+        this.bigWinSoundTime = nextLevel === WinEffectLevelEnum.MEGA
+            ? SOUND_DURATION[WinEffectLevelEnum.BIG]
+            : SOUND_DURATION[WinEffectLevelEnum.MEGA];
+        this.changeTitle(nextLevel);
+        this.countStartTween = tween(this.node)
+            .delay(SKIP_CONFIG.PULSE_DELAY + SKIP_CONFIG.PULSE_HALF_DURATION * 2)
+            .call(() => {
+                this.countStartTween = ${createNullInitializer(sourceType)};
+                this.changingLevel = false;
+                this.startSoundClock();
+                this.startUpdateWinAmount();
+            })
+            .start();
+    }
+
+    private setWinAmount(value: number): void {
+        this.currentValue = value;
+        this._lbWinAmount.string = this.moneyFormatter.formatMoney(value);
+    }
+
+    private countCurrentLevel(): void {
+        const isFinalLevel = this._currentTitle >= this.endWinEffectLevel;
+        const target = isFinalLevel ? this.content.winAmount
+            : this._currentTitle === WinEffectLevelEnum.BIG ? this._megaWinAmount : this._superWinAmount;
+        const endTime = isFinalLevel ? this.animDuration : SOUND_DURATION[this._currentTitle];
+        this.countAmount(Math.min(target, this.content.winAmount), Math.max(0.01, endTime - this.bigWinSoundTime), isFinalLevel);
+    }
+
+    private countAmount(target: number, duration: number, finish: boolean): void {
+        this._tweenMoney?.stop();
+        const amount = { value: this.currentValue };
+        this.playSoundCounting();
+        this._tweenMoney = tween(amount)
+            .to(duration, { value: Math.max(this.currentValue, target) }, {
+                onUpdate: () => this.setWinAmount(amount.value)
+            })
+            .call(() => {
+                this.setWinAmount(amount.value);
+                this._tweenMoney = ${createNullInitializer(sourceType)};
+                if (finish) {
+                    this.playSoundCountingEnd();
+                    this.finish();
+                }
+            })
+            .start();
+    }
+
+    private playSkipAmountPulse(): void {
+        this.stopAmountPulse();
+        this.amountPulseTween = tween(this._lbWinAmount.node)
+            .delay(SKIP_CONFIG.PULSE_DELAY)
+            .to(SKIP_CONFIG.PULSE_HALF_DURATION, {
+                ${sourceType === "fire" ? "scaleX: this.amountScale.x * SKIP_CONFIG.PULSE_SCALE, scaleY: this.amountScale.y * SKIP_CONFIG.PULSE_SCALE, scaleZ: this.amountScale.z * SKIP_CONFIG.PULSE_SCALE" : "scale: this.amountScale.clone().multiplyScalar(SKIP_CONFIG.PULSE_SCALE)"}
+            }, { easing: 'quadOut' })
+            .to(SKIP_CONFIG.PULSE_HALF_DURATION, { ${sourceType === "fire" ? "scaleX: this.amountScale.x, scaleY: this.amountScale.y, scaleZ: this.amountScale.z" : "scale: this.amountScale.clone()"} }, { easing: 'sineOut' })
+            .call(() => {
+                this.amountPulseTween = ${createNullInitializer(sourceType)};
+            })
+            .start();
+    }
+
+    private stopAmountPulse(): void {
+        this.amountPulseTween?.stop();
+        this.amountPulseTween = ${createNullInitializer(sourceType)};
+        this._lbWinAmount?.node.setScale(this.amountScale);
+    }
+
+    private stopCountingTasks(): void {
+        this.countStartTween?.stop();
+        this.countStartTween = ${createNullInitializer(sourceType)};
+        this.quickShowTween?.stop();
+        this.quickShowTween = ${createNullInitializer(sourceType)};
+        this._tweenFinish?.stop();
+        this._tweenFinish = ${createNullInitializer(sourceType)};
+        this._tweenMoney?.stop();
+        this._tweenMoney = ${createNullInitializer(sourceType)};
+        this.resetSoundTime();
+        this.stopAmountPulse();
+        this._isUpdating = false;
+        this._skippable = false;
+        this.changingLevel = false;
+    }
+
+    protected onDisable(): void {
+        this.stopCountingTasks();
+    }
+
+    protected resetAllEffectAndTasks(): void {
+        this.stopCountingTasks();
+        super.resetAllEffectAndTasks();
+    }
+
+    onDestroy(): void {
+        this.stopCountingTasks();
+        super.onDestroy();
+    }
+
+    startUpdateWinAmount(): void {
+        this.bindQuickShow();
+        this.quickShowTween = tween(this.node)
+            .delay(SKIP_CONFIG.CLICK_DELAY)
+            .call(() => {
+                this.quickShowTween = ${createNullInitializer(sourceType)};
+                if (this._isUpdating && !this.changingLevel) {
+                    this._skippable = true;
+                }
+            })
+            .start();
+        this.countCurrentLevel();
+    }
+}
+`;
+}
+
+function createLegacyWinEffectModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `${createCocosImport(["_decorator", "sp", "tween", "Tween"], sourceType)}
 ${createSlotModuleImport(["GameUIEvents", "WinEffectLevelEnum", "WinEffectModule"], sourceType)}
 import { UI_BIGWIN_ANIM } from '../DataConfig/AnimConfig${gameId}';
@@ -2208,7 +2659,7 @@ function updateTableModuleConfigContent(content: string, gameId: string) {
     throw new Error(`Cannot find TableModuleConfig${gameId} class body.`);
 }
 
-function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat: number[], sourceType: SceneKitSourceType = "scene") {
+function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat: number[], sourceType: SceneKitSourceType = "scene", bigWinTemplate: BigWinTemplateMode = 'step-by-step') {
     const projectRoot = path.dirname(sceneFilePath);
     const files = [
         {
@@ -2283,7 +2734,7 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         },
         {
             filePath: path.join(projectRoot, "scripts", "Cutscene", `WinEffectModule${gameId}.ts`),
-            content: createWinEffectModuleTemplate(gameId, sourceType),
+            content: createWinEffectModuleTemplate(gameId, sourceType, bigWinTemplate),
             mode: "overwrite" as const,
         },
         {
@@ -2729,7 +3180,8 @@ export function registerSceneKitHandler() {
         return result.filePaths[0];
     });
 
-    ipcMain.handle("scene-kit:preview-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string) => {
+    ipcMain.handle("scene-kit:preview-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string) => {
+        const bigWinTemplate = normalizeBigWinTemplate(bigWinTemplateInput);
         const sourceType = normalizeSceneKitSourceType(sourceTypeInput);
         const sourceExtension = getSceneKitSourceExtension(sourceType);
         const normalizedScenePath = String(sceneFilePath || "").trim();
@@ -2750,7 +3202,8 @@ export function registerSceneKitHandler() {
             sourceType,
             projectRoot: path.dirname(normalizedScenePath),
             tableFormat,
-            files: [...getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType), ...(versionReset ? [versionReset] : [])].map((file) => ({
+            bigWinTemplate,
+            files: [...getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate), ...(versionReset ? [versionReset] : [])].map((file) => ({
                 filePath: file.filePath,
                 status: fs.existsSync(file.filePath) ? "exists" : "new",
             })),
@@ -2758,7 +3211,8 @@ export function registerSceneKitHandler() {
         };
     });
 
-    ipcMain.handle("scene-kit:create-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string) => {
+    ipcMain.handle("scene-kit:create-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string) => {
+        const bigWinTemplate = normalizeBigWinTemplate(bigWinTemplateInput);
         const sourceType = normalizeSceneKitSourceType(sourceTypeInput);
         const sourceExtension = getSceneKitSourceExtension(sourceType);
         const normalizedScenePath = String(sceneFilePath || "").trim();
@@ -2780,7 +3234,7 @@ export function registerSceneKitHandler() {
         const projectRoot = path.dirname(normalizedScenePath);
         const versionReset = getClonedSourceVersionReset(projectRoot);
         const results: BoilerplateFileResult[] = [];
-        for (const file of getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType)) {
+        for (const file of getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate)) {
             if (fs.existsSync(file.filePath)) {
                 const currentContent = fs.readFileSync(file.filePath, "utf8");
                 let nextContent = file.content;
@@ -2816,6 +3270,7 @@ export function registerSceneKitHandler() {
             sourceType,
             projectRoot,
             tableFormat,
+            bigWinTemplate,
             files: mergedResults,
         };
     });

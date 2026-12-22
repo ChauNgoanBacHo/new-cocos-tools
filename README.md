@@ -85,6 +85,13 @@ Test with `npm run test:updater`. The current test pair is the local `0.5.12` bu
 
 ## Starter Kit: Clone Version
 
+The **Big Win** radio group below **Table Format** selects the `WinEffectModule{gameId}` template:
+
+- **Next Level (New)** is the default. Each click advances one win tier; a click at the final tier counts to the final amount. Includes click cooldown, amount pulse, and cleanup of counting tasks.
+- **Skip to Final (Old)** keeps the previous template and its final-tier skip behavior.
+
+The selection persists locally and is sent through both preview and creation IPC calls. Switching templates overwrites the script using the selected content while retaining its existing `.meta` UUID. Cocos 2.x generation retains global `sp`, bare `@ccclass`, `cc.Tween`, and `null!` conventions. Its amount pulse uses `getScale` and individual scale axes because the [Cocos 2.4 Node API](https://docs.cocos.com/creator/2.4/api/en/classes/Node.html) exposes `scale` as a number rather than a Vec3.
+
 Running Starter Kit checks `version.json` next to the selected `.scene` or `.fire` file. The cloned base version `0.0.5` is reset to `0.0.1`, preserving other JSON fields and the existing meta file. Missing files and other versions are not changed. The updated version file appears in the result list; preview does not write it. Invalid JSON is reported before scripts are generated.
 
 Verify with `node --test scripts/scene-kit-version.test.mjs`.

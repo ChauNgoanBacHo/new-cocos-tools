@@ -1,3 +1,5 @@
+export type BigWinTemplateMode = 'step-by-step' | 'skip-to-final';
+
 export type SuperTurboRef = 'TurboButton' | 'TurboButtonSwitcher' | 'GameInit';
 
 export const SUPER_TURBO_COMPONENTS: SuperTurboRef[] = ['TurboButton', 'TurboButtonSwitcher', 'GameInit'];
