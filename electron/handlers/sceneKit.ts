@@ -810,7 +810,7 @@ ${createSlotModuleImport(["JackpotWinModule"], sourceType)}
 import { UI_JACKPOT_ANIM } from '../DataConfig/AnimConfig${gameId}';
 // import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass, property } = _decorator;
-const FADE_DURATION = 0.2;
+const DELAY_APPEAR_ANIM = 0.3;
 ${createCcClassDecorator("JackpotWinModule" + gameId, sourceType)}
 export class JackpotWinModule${gameId} extends JackpotWinModule {
     @property(sp.Skeleton) jackpotWinEffect: sp.Skeleton = ${createNullInitializer(sourceType)};
@@ -846,7 +846,7 @@ export class JackpotWinModule${gameId} extends JackpotWinModule {
                 this.startParticle();
                 this.playAnimationJP();
             })
-            .delay(FADE_DURATION)
+            .delay(DELAY_APPEAR_ANIM)
             .call(() => {
                 eno.setOpacity(this.winAmount, 255);
                 this.startUpdateWinAmount();
@@ -973,6 +973,7 @@ import { UI_BIGWIN_ANIM } from '../DataConfig/AnimConfig${gameId}';
 // import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
 const { ccclass, property } = _decorator;
 
+const DELAY_APPEAR_ANIM = 0.3;
 type BigWinAnimAction = 'APPEAR' | 'IDLE' | 'DISAPPEAR';
 const BIG_WIN_ANIM_KEY_BY_TITLE = ['BW', 'MW', 'SMW'];
 const SOUND_DURATION = {
@@ -1070,7 +1071,22 @@ export class WinEffectModule${gameId} extends WinEffectModule {
         this.endWinEffectLevel = this.getEndWinEffectLevel();
         this.animDuration = SOUND_DURATION[this.endWinEffectLevel] - this.delayHideTime;
         this.playBigWinAnimation(WinEffectLevelEnum.BIG);
-        super.showEffectWin();
+        this._isShowNormalEffect = true;
+        this.winInfo.active = true;
+        if (this.overlayNode) {
+            this.overlayNode.active = true;
+        }
+
+        this.playSoundStart();
+
+        this.initValue();
+        tween(this.node)
+            .delay(DELAY_APPEAR_ANIM)
+            .call(() => {
+                this.startParticle();
+                this.startUpdateWinAmount();
+            })
+            .start();
     }
 
     getEndWinEffectLevel(): WinEffectLevelEnum {

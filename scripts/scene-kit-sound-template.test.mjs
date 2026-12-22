@@ -152,6 +152,28 @@ test('WinEffectModule disables optional SFX while preserving timing and Cocos co
         assert.ok(method('playSoundStart').getText(parsed).includes('this.bigWinSoundTime = timer.elapsed;'));
         assert.ok(method('finish').getText(parsed).includes('this.fadeInMusic(0.5);'));
         assert.ok(method('finish').getText(parsed).includes('eno.fadeOut(this.winAmount, 0.2)'));
+        assert.ok(content.includes('const DELAY_APPEAR_ANIM = 0.3;'));
+        assert.ok(!method('showEffectWin').getText(parsed).includes('super.showEffectWin()'));
+        const probeSource = ts.transpileModule(`class Probe { ${method('showEffectWin').getText(parsed)} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        for (const overlayNode of [null, { active: false }]) {
+            const calls = [];
+            let delayed;
+            const chain = { delay(value) { calls.push(['delay', value]); return this; }, call(callback) { delayed = callback; return this; }, start() { calls.push('start'); return this; } };
+            const Probe = new Function('tween', 'WinEffectLevelEnum', 'SOUND_DURATION', 'DELAY_APPEAR_ANIM', probeSource + '\nreturn Probe;')(() => chain, { BIG: 0 }, { 0: 4.2 }, 0.3);
+            const instance = new Probe();
+            Object.assign(instance, { delayHideTime: 0.5, winInfo: { active: false }, overlayNode,
+                getEndWinEffectLevel: () => 0, playBigWinAnimation: () => calls.push('appear'),
+                playSoundStart: () => calls.push('sound'), initValue: () => calls.push('init'),
+                startParticle: () => calls.push('particle'), startUpdateWinAmount: () => calls.push('count') });
+            instance.showEffectWin();
+            assert.equal(instance.animDuration, 3.7);
+            assert.equal(instance.winInfo.active, true);
+            assert.equal(instance._isShowNormalEffect, true);
+            if (overlayNode) assert.equal(overlayNode.active, true);
+            assert.deepEqual(calls, ['appear', 'sound', 'init', ['delay', 0.3], 'start']);
+            delayed();
+            assert.deepEqual(calls.slice(-2), ['particle', 'count']);
+        }
         if (sourceType === 'fire') {
             assert.ok(content.includes('private _tweenSound: cc.Tween = null!;'));
             assert.ok(content.includes("private playingLevelSfx: string = '';"));
@@ -205,6 +227,9 @@ test('SlotButtonNormal resets hold on touch start only and leaves optional sound
 test('JackpotWinModule keeps optional sound disabled and preserves finish effects', () => {
     for (const sourceType of ['scene', 'fire']) {
         const content = module.exports.createJackpotWinModuleTemplate('9728', sourceType);
+        assert.ok(content.includes('const DELAY_APPEAR_ANIM = 0.3;'));
+        assert.ok(content.includes('.delay(DELAY_APPEAR_ANIM)'));
+        assert.ok(!content.includes('FADE_DURATION'));
         const parsed = ts.createSourceFile('Jackpot.ts', content, ts.ScriptTarget.Latest);
         assert.equal(parsed.parseDiagnostics.length, 0);
         const declaration = parsed.statements.find(ts.isClassDeclaration);
