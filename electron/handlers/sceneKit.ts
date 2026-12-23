@@ -1109,6 +1109,20 @@ export class WinEffectModule${gameId} extends WinEffectModule {
             .start();
     }
 
+    startUpdateWinAmount(): void {
+        this.bindQuickShow();
+        this.quickShowTween = tween(this.node)
+            .delay(SKIP_CONFIG.CLICK_DELAY)
+            .call(() => {
+                this.quickShowTween = ${createNullInitializer(sourceType)};
+                if (this._isUpdating && !this.changingLevel) {
+                    this._skippable = true;
+                }
+            })
+            .start();
+        this.countCurrentLevel();
+    }
+
     getEndWinEffectLevel(): WinEffectLevelEnum {
         const megaWinAmount = this.content.totalBet * this.megaRate;
         const superWinAmount = this.content.totalBet * this.superRate;
@@ -1400,19 +1414,6 @@ export class WinEffectModule${gameId} extends WinEffectModule {
         super.onDestroy();
     }
 
-    startUpdateWinAmount(): void {
-        this.bindQuickShow();
-        this.quickShowTween = tween(this.node)
-            .delay(SKIP_CONFIG.CLICK_DELAY)
-            .call(() => {
-                this.quickShowTween = ${createNullInitializer(sourceType)};
-                if (this._isUpdating && !this.changingLevel) {
-                    this._skippable = true;
-                }
-            })
-            .start();
-        this.countCurrentLevel();
-    }
 }
 `;
 }
