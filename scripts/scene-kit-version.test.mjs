@@ -60,7 +60,16 @@ test('alphanumeric clone IDs preserve their prefix and leading zeros', async () 
             assert.equal(JSON.parse(fs.readFileSync(path.join(modes, name + '.prefab'), 'utf8'))[0].reelPrefab.__uuid__, reelUuid);
         }
         assert.equal(fs.existsSync(path.join(game, 'scripts', 'Core', 'GameConfig00013.ts')), false);
-        assert.ok(fs.readFileSync(path.join(game, 'scripts', 'Core', 'GameConfigGss00013.ts'), 'utf8').includes('public GAME_ID = "Gss00013"'));
+        const config = fs.readFileSync(path.join(game, 'scripts', 'Core', 'GameConfigGss00013.ts'), 'utf8');
+        assert.ok(config.includes('class GameConfigGss00013'));
+        assert.ok(config.includes('public GAME_ID = "gss00013"'));
+        assert.ok(config.includes('public JP_PREFIX_EVENT = "gss00013_"'));
+        const configPath = path.join(game, 'scripts', 'Core', 'GameConfigGss00013.ts');
+        fs.writeFileSync(configPath, config.replace('"gss00013"', '"Gss00013"').replace('"gss00013_"', '"Gss00013_"'));
+        await handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType);
+        const updated = fs.readFileSync(configPath, 'utf8');
+        assert.ok(updated.includes('public GAME_ID = "gss00013"'));
+        assert.ok(updated.includes('public JP_PREFIX_EVENT = "gss00013_"'));
     });
 });
 

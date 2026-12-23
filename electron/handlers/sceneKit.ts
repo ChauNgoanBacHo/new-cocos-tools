@@ -352,8 +352,8 @@ import { GameConstant${gameId} } from '../Utils/GameConstant${gameId}';
 const { ccclass } = _decorator;
 ${createCcClassDecorator("GameConfig" + gameId, sourceType)}
 export class GameConfig${gameId} extends GameConfig {
-    public GAME_ID = "${gameId}";
-    public JP_PREFIX_EVENT = "${gameId}_";
+    public GAME_ID = "${gameId.toLowerCase()}";
+    public JP_PREFIX_EVENT = "${gameId.toLowerCase()}_";
     public PAY_SYSTEM = PAY_SYSTEM_TYPE_ENUM.ALLWAYS;
     public TOTAL_BET_CREDIT:number = 25;
     public readonly TABLE_FORMAT: number[] = GameConstant${gameId}.TABLE_FORMAT;
@@ -2510,7 +2510,13 @@ function ensureImportLine(content: string, importLine: string) {
 }
 
 function updateGameConfigContent(content: string, gameId: string) {
-    let nextContent = content;
+    let nextContent = content.replace(/(\b(GAME_ID|JP_PREFIX_EVENT)\s*(?::\s*string\s*)?=\s*)(['"])([^'"\r\n]*)\3/g,
+        (match, prefix: string, property: string, quote: string, value: string) => {
+            const expected = property === "GAME_ID" ? gameId : `${gameId}_`;
+            return value.toLowerCase() === expected.toLowerCase()
+                ? `${prefix}${quote}${expected.toLowerCase()}${quote}`
+                : match;
+        });
     const constantImport = `import { GameConstant${gameId} } from '../Utils/GameConstant${gameId}';`;
 
     nextContent = ensureImportLine(nextContent, constantImport);
