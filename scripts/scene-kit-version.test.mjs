@@ -25,6 +25,45 @@ function writeRequiredReelMeta(gameRoot) {
     fs.writeFileSync(path.join(folder, 'SlotReelPrefab9691.prefab.meta'), JSON.stringify({ uuid: '846a1317-763f-48b7-a181-2431a4c17d8c' }));
 }
 
+test('alphanumeric clone IDs preserve their prefix and leading zeros', async () => {
+    assert.equal(module.exports.extractGameIdFromScenePath('/game/g9728L.scene'), '9728');
+    assert.equal(module.exports.extractGameIdFromScenePath('/game/g00013.scene'), '00013');
+    for (const sourceType of ['scene', 'fire']) await fixture(async root => {
+        const game = path.join(root, 'assets', 'cc-release-slot', 'cc-werebeast-gss00013');
+        const table = path.join(game, 'data', 'prefabs', 'Table');
+        const modes = path.join(game, 'data', 'prefabs', 'GameMode');
+        const common = path.join(root, 'assets', 'cc-common', sourceType === 'fire' ? 'cc-slot-module' : 'cc30-slot-module');
+        for (const folder of [table, modes, common]) fs.mkdirSync(folder, { recursive: true });
+        const scene = path.join(game, `gGss00013.${sourceType}`);
+        fs.writeFileSync(scene, '[]');
+        const reel = path.join(table, 'SlotReelPrefabGss00013.prefab');
+        const symbol = path.join(table, 'SymbolPrefabGss00013.prefab');
+        const reelUuid = '846a1317-763f-48b7-a181-2431a4c17d8c';
+        const baseUuid = '5b88a60c-a70a-4607-a4b7-50b681472eb6';
+        for (const name of ['SlotReelModule', 'SlotSymbolModule']) {
+            fs.writeFileSync(path.join(common, name + '.ts.meta'), JSON.stringify({ uuid: baseUuid }));
+        }
+        for (const file of [reel, symbol]) fs.writeFileSync(file, JSON.stringify([{ __type__: baseUuid }]));
+        fs.writeFileSync(reel + '.meta', JSON.stringify({ uuid: reelUuid }));
+        for (const name of ['MainGamePrefab', 'FreeGamePrefab']) {
+            fs.writeFileSync(path.join(modes, name + '.prefab'), JSON.stringify([{ reelPrefab: { __uuid__: 'old', __expectedType__: 'cc.Prefab' } }]));
+        }
+        const preview = await handlers.get('scene-kit:preview-boilerplate')(null, scene, undefined, sourceType);
+        assert.equal(preview.gameId, 'Gss00013');
+        assert.ok(preview.patches.some(patch => patch.filePath === reel + '.meta' && patch.status === 'exists'));
+        await handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType);
+        for (const [file, name] of [[reel, 'SlotReelModule'], [symbol, 'SlotSymbolModule']]) {
+            const meta = JSON.parse(fs.readFileSync(path.join(game, 'scripts', 'Table', name + 'Gss00013.ts.meta'), 'utf8'));
+            assert.equal(JSON.parse(fs.readFileSync(file, 'utf8'))[0].__type__, meta.uuid);
+        }
+        for (const name of ['MainGamePrefab', 'FreeGamePrefab']) {
+            assert.equal(JSON.parse(fs.readFileSync(path.join(modes, name + '.prefab'), 'utf8'))[0].reelPrefab.__uuid__, reelUuid);
+        }
+        assert.equal(fs.existsSync(path.join(game, 'scripts', 'Core', 'GameConfig00013.ts')), false);
+        assert.ok(fs.readFileSync(path.join(game, 'scripts', 'Core', 'GameConfigGss00013.ts'), 'utf8').includes('public GAME_ID = "Gss00013"'));
+    });
+});
+
 test('Starter Kit resets only cloned 0.0.5 versions for Cocos scene and fire', async () => {
     for (const sourceType of ['scene', 'fire']) await fixture(async root => {
         const game = path.join(root, 'game');

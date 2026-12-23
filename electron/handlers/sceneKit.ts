@@ -32,7 +32,7 @@ const UUID_BASE64_KEY_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 
 export function extractGameIdFromScenePath(sceneFilePath: string) {
     const fileName = path.basename(sceneFilePath);
-    const sceneNameMatch = fileName.match(/^g(\d{4,})(?:[A-Za-z])?\.(?:scene|fire)$/i);
+    const sceneNameMatch = fileName.match(/^g([A-Za-z]*\d{4,})(?:[A-Za-z])?\.(?:scene|fire)$/i);
     if (sceneNameMatch) {
         return sceneNameMatch[1];
     }
