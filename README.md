@@ -96,6 +96,16 @@ Running Starter Kit checks `version.json` next to the selected `.scene` or `.fir
 
 Verify with `node --test scripts/scene-kit-version.test.mjs`.
 
+### Near-Win Template (Cocos 3.x)
+
+Starter Kit creates `Table/SlotTableNearWinModule{gameId}.ts` and replaces base UUID `90406fdb-a928-4f78-9675-8dc1a44fec3f` in the selected scene and game-local Main/Free prefabs. The common module meta UUID is preferred when available. Existing component properties and generated script meta UUIDs are retained. Disconnect shared async prefabs in Cocos and save the scene before running Starter Kit.
+
+The template cross-fades the previous/current Spine effect with matching track time, dims landed non-scatter symbols, restores them on completion, and cancels pending slowdown/effects on fast stop. Add a second Spine effect node and assign `previousNearWinEffect` in Cocos; use the same skeleton/animation as `nearWinEffect`. It always resolves the main effect as Spine and inherits the base looping animation behavior (`animationName` defaults to `animation`). The old 9831 Animation-clip handling is excluded.
+
+Optionally assign the `highlightNearwin` Node on `SlotTableModule`. A valid holder temporarily parents the active near-win reel, matching the table's world position/rotation/scale to preserve its running position tween. Missing/invalid refs and parent cycles are skipped. The original parent and sibling index are restored when changing reels, stopping, fast-stopping, syncing/resetting or unregistering events. No background dimming is attached to this feature.
+
+`SlotReelModule` supplies delayed near-win slowdown and non-blurred symbols. `SlotTableModule` emits `TABLE_EVENT_{gameId}.STOP_NEAR_WIN` on immediate stop. The generated table config exposes the four `GameConstant` near-win values: start delay `0.57`, step `25`, speed multiplier `1.05`, half-step multiplier `1.025`. Existing table-config values are preserved when adding missing fields. Starter Kit also binds the generated table config and table module in the scene/Main/Free prefabs so these settings and events are used. Background dimming, monster logic, random-symbol weighting/cadence and custom scatter handlers from 9831 are excluded. Cocos 2.x templates are unchanged.
+
 ## Add Component: Super Turbo
 
 Open **Game Layer -> Add Component**, select **Super Turbo**, and choose the game's Cocos 3.x scene. Its path determines the game ID and project root.

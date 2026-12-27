@@ -209,3 +209,50 @@ test('Big Win selection reaches preview and generation; switching keeps the scri
         assert.equal(fs.readFileSync(target + '.meta', 'utf8'), meta);
     });
 });
+
+test('near-win binds the supplied UUID in scene and game prefabs and patches existing config', async () => {
+    for (const reservedLength of [null, 2, 5]) await fixture(async root => {
+        const scene = path.join(root, 'g9691L.scene');
+        writeRequiredReelMeta(root);
+        const modes = path.join(root, 'data', 'prefabs', 'GameMode');
+        fs.mkdirSync(modes, { recursive: true });
+        const targets = [scene, ...['MainGamePrefab', 'FreeGamePrefab'].map(name => path.join(modes, name + '.prefab'))];
+        const encode = uuid => reservedLength === null ? uuid : module.exports.compressUuid(uuid, reservedLength);
+        const props = { nearWinEffect: { __id__: 1 }, useSpine: false, animationName: 'nearwin', soundNearWinId: 'SFX_NEARWIN', _id: 'nearwin' };
+        for (const target of targets) fs.writeFileSync(target, JSON.stringify([{ __type__: encode('90406fdb-a928-4f78-9675-8dc1a44fec3f'), ...props }]));
+        const configPath = path.join(root, 'scripts', 'Table', 'TableModuleConfig9691.ts');
+        fs.mkdirSync(path.dirname(configPath), { recursive: true });
+        fs.writeFileSync(configPath, 'export class TableModuleConfig9691 extends TableModuleConfig {\n public NEAR_WIN_STEP: number = 42;\n}');
+        const create = () => handlers.get('scene-kit:create-boilerplate')(null, scene);
+        await create();
+        const script = path.join(root, 'scripts', 'Table', 'SlotTableNearWinModule9691.ts');
+        const meta = fs.readFileSync(script + '.meta', 'utf8');
+        const uuid = JSON.parse(meta).uuid;
+        for (const target of targets) assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), [{ __type__: encode(uuid), ...props }]);
+        const config = fs.readFileSync(configPath, 'utf8');
+        assert.ok(config.includes('NEAR_WIN_STEP: number = 42;'));
+        assert.ok(config.includes('NEAR_WIN_START_DELAY: number = GameConstant9691.NEAR_WIN_START_DELAY;'));
+        await create();
+        assert.equal(fs.readFileSync(script + '.meta', 'utf8'), meta);
+        assert.equal(fs.readFileSync(configPath, 'utf8'), config);
+        for (const target of targets) assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), [{ __type__: encode(uuid), ...props }]);
+    });
+});
+
+test('near-win support binds table config and table state emitter in a disconnected scene', async () => fixture(async root => {
+    const game = path.join(root, 'assets', 'cc-release-slot', 'game');
+    const common = path.join(root, 'assets', 'cc-common', 'cc30-slot-module');
+    fs.mkdirSync(game, { recursive: true }); fs.mkdirSync(common, { recursive: true });
+    writeRequiredReelMeta(game);
+    const ids = { TableModuleConfig: 'f4381fc6-9f24-4ff6-9471-f49a2e39fbf1', SlotTableModule: '9af5336b-738e-4ca0-b133-7f9bdc063d4e' };
+    for (const [name, uuid] of Object.entries(ids)) fs.writeFileSync(path.join(common, name + '.ts.meta'), JSON.stringify({ uuid }));
+    const scene = path.join(game, 'g9691L.scene');
+    fs.writeFileSync(scene, JSON.stringify(Object.values(ids).map(uuid => ({ __type__: module.exports.compressUuid(uuid, 2), node: { __id__: 2 } }))));
+    await handlers.get('scene-kit:create-boilerplate')(null, scene);
+    const result = JSON.parse(fs.readFileSync(scene, 'utf8'));
+    for (const [index, name] of Object.keys(ids).entries()) {
+        const meta = JSON.parse(fs.readFileSync(path.join(game, 'scripts', 'Table', name + '9691.ts.meta'), 'utf8'));
+        assert.equal(result[index].__type__, module.exports.compressUuid(meta.uuid, 2));
+        assert.deepEqual(result[index].node, { __id__: 2 });
+    }
+}));

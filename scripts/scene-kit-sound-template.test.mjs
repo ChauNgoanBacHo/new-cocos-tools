@@ -11,6 +11,159 @@ const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(name => name === 'electron' ? { dialog: {}, ipcMain: { handle() {} } } : require(name), module, module.exports);
 const generate = module.exports.createSlotSoundPlayerModuleTemplate;
 
+function nearWinFiles(sourceType = 'scene') {
+    return module.exports.getBoilerplateFiles(`/game/g9691L.${sourceType}`, '9691', [3, 3, 3, 3, 3], sourceType);
+}
+
+function classProbe(content, Base, dependencies = {}) {
+    const parsed = ts.createSourceFile('Probe.ts', content, ts.ScriptTarget.Latest, true);
+    assert.equal(parsed.parseDiagnostics.length, 0);
+    const declaration = parsed.statements.find(ts.isClassDeclaration);
+    const members = declaration.members.filter(member => !ts.canHaveDecorators(member) || !ts.getDecorators(member)?.length);
+    const code = ts.transpileModule(`class Probe extends Base { ${members.map(member => member.getText(parsed)).join('\n')} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    return new Function('Base', ...Object.keys(dependencies), code + '\nreturn Probe;')(Base, ...Object.values(dependencies));
+}
+
+test('near-win templates wire generic effects, tuning and fast stop without 9831-specific dependencies', () => {
+    const files = nearWinFiles();
+    const get = name => files.find(file => file.filePath.endsWith('/' + name + '9691.ts')).content;
+    const nearWin = get('SlotTableNearWinModule');
+    for (const content of [nearWin, get('SlotReelModule'), get('SlotTableModule'), get('TableModuleConfig'), get('GameConstant')]) {
+        assert.equal(ts.createSourceFile('Generated.ts', content, ts.ScriptTarget.Latest).parseDiagnostics.length, 0);
+        assert.ok(!/9831|DIM_BACKGROUND|ScatterSymbolHandler|MonsterSymbolHandler|VFX_NEARWIN_SCATTER_ANIM/.test(content));
+    }
+    assert.ok(nearWin.includes('previousNearWinEffect: Node = null;'));
+    assert.ok(!/\bAnimation\b/.test(nearWin));
+    assert.ok(nearWin.includes('this.useSpine = true;'));
+    assert.ok(nearWin.includes('entry.trackTime ='));
+    assert.ok(get('SlotTableModule').includes('TableSpinState.STOPPING_IMMEDIATELY'));
+    assert.ok(get('EventConfig').includes("STOP_NEAR_WIN: 'STOP_NEAR_WIN_9691'"));
+    for (const key of ['NEAR_WIN_START_DELAY', 'NEAR_WIN_STEP', 'NEAR_WIN_SPEED_MULTIPLIER', 'NEAR_WIN_HALF_STEP_MULTIPLIER']) {
+        assert.ok(get('TableModuleConfig').includes(`GameConstant9691.${key}`));
+        assert.ok(get('SlotReelModule').includes(`this.config.${key}`));
+    }
+    assert.ok(!nearWinFiles('fire').some(file => file.filePath.includes('SlotTableNearWinModule')));
+    assert.ok(!nearWinFiles('fire').find(file => file.filePath.endsWith('/SlotReelModule9691.ts')).content.includes('startNearWin'));
+});
+
+test('near-win reel delays slowdown, disables blur and cancels pending activation on fast stop', () => {
+    const content = nearWinFiles().find(file => file.filePath.endsWith('/SlotReelModule9691.ts')).content;
+    class Base {
+        scheduleOnce(callback, delay) { this.pending = { callback, delay }; }
+        unschedule(callback) { if (this.pending?.callback === callback) this.pending = null; }
+        fastStop() { this.fastStops = (this.fastStops ?? 0) + 1; }
+        spinAction() { this.baseSpin = true; }
+        spawnSymbol(...args) { return args; }
+        resetReel() {} runReelSpin() {}
+    }
+    const actions = [];
+    const chain = { by(time, props) { actions.push({ time, props }); return this; }, call() { return this; }, start() { return { stop() {} }; } };
+    const Probe = classProbe(content, Base, { ReelSpinState: { STOPPED: 2 }, tween: () => chain, Vec3: class { constructor(x, y) { this.x = x; this.y = y; } } });
+    const reel = Object.assign(new Probe(), { config: { NEAR_WIN_START_DELAY: 0.57, NEAR_WIN_STEP: 25, NEAR_WIN_SPEED_MULTIPLIER: 1.05, NEAR_WIN_HALF_STEP_MULTIPLIER: 1.025 }, currentMode: { speed: 0.1 }, reelManager: { speed: 0.1, stop: 0, state: 1 }, SYMBOL_HEIGHT: 128 });
+    reel.holdForNearWin(); assert.equal(reel.reelManager.step, Number.MAX_SAFE_INTEGER);
+    reel.startNearWin(); assert.equal(reel.pending.delay, 0.57);
+    const pending = reel.pending;
+    reel.startNearWin(); assert.equal(reel.pending, pending);
+    pending.callback.call(reel);
+    assert.equal(reel.reelManager.step, 25);
+    assert.equal(reel.spawnSymbol('A', {}, true)[2], false);
+    reel.spinAction();
+    assert.equal(actions.length, 2);
+    assert.equal(actions[0].props.position.y, -64);
+    assert.equal(reel.reelManager.speed, 0.10500000000000001);
+    reel.fastStop(); assert.equal(reel.pending, null); assert.equal(reel.isNearWin, false); assert.equal(reel.reelManager.speed, 0.1);
+    assert.equal(reel.spawnSymbol('A', {}, true)[2], true);
+    reel.startNearWin(); reel.fastStop(); assert.equal(reel.pending, null); assert.equal(reel.isNearWinPending, false);
+});
+
+test('near-win uses the default Spine animation, synchronizes phase and stops both fades on cleanup', () => {
+    const content = nearWinFiles().find(file => file.filePath.endsWith('/SlotTableNearWinModule9691.ts')).content;
+    for (const useSpine of [false, true]) {
+        const entry = { trackTime: 0 };
+        const spine = { setAnimation(...args) { this.played = args; return entry; }, clearTracks() { this.cleared = true; } };
+        const fades = [];
+        const fade = (node, duration, options) => { const action = { node, duration, options, stopped: false, stop() { this.stopped = true; } }; fades.push(action); return action; };
+        class Base { animationName = 'animation'; _getAnimNearWin() { this.spineResolved = this.useSpine; } _playNearWinEffect(col) { this.nearWinEffect.worldPosition = col; } _stopNearWinEffect() { this.nearWinEffect.active = false; } _stopSoundNearWin() {} }
+        const Probe = classProbe(content, Base, { TABLE_EVENT_9691: { HIGHLIGHT_NEAR_WIN_REEL: 'highlight' }, sp: { Skeleton: {} }, eno: { setOpacity(node, value) { node.opacity = value; }, fadeOut: fade, fadeIn: fade } });
+        const previous = { active: false, getComponent: () => spine, setWorldPosition(value) { this.worldPosition = value; } };
+        const effect = Object.assign(new Probe(), { node: { emit() {} }, previousNearWinEffect: previous, nearWinEffect: { active: true, worldPosition: 'old' }, effectReelIndex: 1, useSpine, _nearWinAnim: { getCurrent: () => ({ trackTime: 0.75 }) } });
+        effect._getAnimNearWin(); assert.ok(effect.spineResolved);
+        effect.crossFadeEffect(2);
+        assert.equal(previous.worldPosition, 'old'); assert.equal(effect.nearWinEffect.worldPosition, 2);
+        assert.equal(entry.trackTime, 0.75);
+        assert.deepEqual(spine.played, [0, 'animation', true]);
+        assert.deepEqual(fades.map(action => action.duration), [0.2, 0.2]);
+        effect._stopNearWinEffect();
+        assert.ok(fades.every(action => action.stopped)); assert.equal(previous.active, false); assert.equal(effect.effectReelIndex, -1);
+        assert.ok(spine.cleared);
+    }
+});
+
+test('near-win dims landed symbols once and immediately restores them for fast stop', () => {
+    const content = nearWinFiles().find(file => file.filePath.endsWith('/SlotTableNearWinModule9691.ts')).content;
+    class Base {
+        resetNearWin() { this._nearWinData = []; this._stopNearWinEffect(); }
+        _stopNearWinEffect() { this.nearWinEffect.active = false; }
+        _stopSoundNearWin() { this.soundStopped = true; }
+        _playNearWinEffect() { this._stopNearWinEffect(); }
+    }
+    const Probe = classProbe(content, Base, { SlotSymbolModule: { getModuleComponent: symbol => symbol.module }, TABLE_EVENT_9691: { STOP_NEAR_WIN: 'stop', HIGHLIGHT_NEAR_WIN_REEL: 'highlight' } });
+    const calls = [];
+    const symbol = code => ({ isValid: true, module: { symbolCode: code, enableHighlight: d => calls.push([code, 'enable', d]), disableHighlight: d => calls.push([code, 'disable', d]) } });
+    const reel = { getRealSymbols: () => [scatter, normal], startNearWin() { this.started = true; }, stopNearWin() { this.stopped = true; } };
+    const scatter = symbol('A'), normal = symbol('C');
+    const events = [];
+    const effect = Object.assign(new Probe(), { node: { emit(...args) { events.push(args); } }, config: { SCATTER_SYMBOL: 'A' }, nearWinEffect: { active: true }, effectReelIndex: 1, _nearWinData: [{}, { isNearWin: true }], reels: [reel, reel] });
+    effect._playNearWinEffect(1); effect._playNearWinEffect(1);
+    assert.equal(calls.filter(call => call[1] === 'disable').length, 1);
+    assert.ok(reel.started);
+    assert.deepEqual(events.at(-1), ['highlight', 1]);
+    effect.stopForFastStop();
+    assert.deepEqual(calls.at(-1), ['C', 'enable', 0]);
+    assert.deepEqual(events.at(-1), ['highlight', null]);
+    assert.equal(effect.dimmedSymbols.size, 0); assert.ok(reel.stopped); assert.ok(effect.soundStopped);
+    reel.started = false; effect._playNearWinEffect(1); assert.equal(reel.started, false);
+    effect.isFastStopped = false; effect.dimmedSymbols.add(normal); effect._stopNearWinEffect();
+    assert.deepEqual(calls.at(-1), ['C', 'enable', 0.2]);
+});
+
+test('near-win reel reparenting is optional and restores the original parent and sibling order', () => {
+    const content = nearWinFiles().find(file => file.filePath.endsWith('/SlotTableModule9691.ts')).content;
+    assert.ok(content.includes('@property(Node) highlightNearwin: Node = null;'));
+    class Base {
+        syncTable() {} onReelStopExtend() {} onChangeStateExtend() {}
+        resetAllEffectAndTasks() {} unregisterEvents() {} registerEvents() {}
+    }
+    const moves = [];
+    const states = { START: 1, STOPPING_IMMEDIATELY: 2 };
+    const Probe = classProbe(content, Base, { TableSpinState: states, TABLE_EVENT_9691: { STOP_NEAR_WIN: 'stop', HIGHLIGHT_NEAR_WIN_REEL: 'highlight' }, eno: { changeParent(node, parent) { moves.push([node, parent]); node.parent = parent; } } });
+    const parent = { isValid: true };
+    const makeReel = index => ({ isValid: true, node: { isValid: true, parent, getSiblingIndex: () => index, setSiblingIndex(value) { this.sibling = value; } } });
+    const reels = [makeReel(2), makeReel(4)];
+    const events = [];
+    const table = Object.assign(new Probe(), { reels, table: { isValid: true, worldPosition: 'position', worldRotation: 'rotation', worldScale: 'scale' }, node: { emit(...args) { events.push(args); }, off() {} } });
+    table.highlightNearWinReel(0); assert.equal(moves.length, 0);
+    table.highlightNearwin = { isValid: false }; table.highlightNearWinReel(0); assert.equal(moves.length, 0);
+    const holder = { isValid: true, parent: null, setWorldPosition(value) { this.position = value; }, setWorldRotation(value) { this.rotation = value; }, setWorldScale(value) { this.scale = value; } };
+    table.highlightNearwin = holder;
+    for (const hook of [() => table.onReelStopExtend(0), () => table.onChangeStateExtend(states.START), () => table.onChangeStateExtend(states.STOPPING_IMMEDIATELY), () => table.syncTable(), () => table.resetAllEffectAndTasks(), () => table.unregisterEvents(), () => table.highlightNearWinReel(null)]) {
+        table.highlightNearWinReel(0);
+        assert.equal(reels[0].node.parent, holder);
+        const count = moves.length; table.highlightNearWinReel(0); assert.equal(moves.length, count);
+        assert.equal(holder.position, 'position'); assert.equal(holder.rotation, 'rotation'); assert.equal(holder.scale, 'scale');
+        hook(); assert.equal(reels[0].node.parent, parent); assert.equal(reels[0].node.sibling, 2);
+    }
+    assert.ok(events.some(args => args[0] === 'stop'));
+    table.highlightNearWinReel(0); table.highlightNearWinReel(1);
+    assert.equal(reels[0].node.parent, parent); assert.equal(reels[1].node.parent, holder);
+    table.highlightNearWinReel(null); assert.equal(reels[1].node.parent, parent); assert.equal(reels[1].node.sibling, 4);
+    holder.parent = reels[0].node; const count = moves.length;
+    table.highlightNearWinReel(0); table.highlightNearWinReel(99); assert.equal(moves.length, count);
+    holder.parent = null;
+    table.highlightNearWinReel(0); reels[0].isValid = false;
+    assert.doesNotThrow(() => table.restoreNearWinReel()); assert.equal(table.nearWinReel, null);
+});
+
 test('new Big Win is default, advances one level per click and retains legacy as an explicit option', () => {
     for (const sourceType of ['scene', 'fire']) {
         const files = module.exports.getBoilerplateFiles(`/game/g9691L.${sourceType}`, '9691', [3, 3, 3, 3, 3], sourceType);

@@ -215,7 +215,7 @@ function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function createEventConfigTemplate(gameId: string) {
+function createEventConfigTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
     return `export const GAME_EVENT_${gameId} = {
     PRE_RESUME_FREE_GAME_MATRIX: 'PRE_RESUME_FREE_GAME_MATRIX_${gameId}',
 };
@@ -224,6 +224,12 @@ export const BUTTON_EVENT_${gameId} = {
     PLAY_HOLD_ANIM : 'PLAY_HOLD_ANIM_${gameId}',
     CANCEL_HOLD_ANIM : 'CANCEL_HOLD_ANIM_${gameId}',
 }
+${sourceType === "scene" ? `
+export const TABLE_EVENT_${gameId} = {
+    STOP_NEAR_WIN: 'STOP_NEAR_WIN_${gameId}',
+    HIGHLIGHT_NEAR_WIN_REEL: 'HIGHLIGHT_NEAR_WIN_REEL_${gameId}',
+};
+` : ""}
 `;
 }
 
@@ -333,13 +339,18 @@ function createDataUtilsTemplate(gameId: string) {
 `;
 }
 
-function createGameConstantTemplate(gameId: string, tableFormat: number[]) {
+function createGameConstantTemplate(gameId: string, tableFormat: number[], sourceType: SceneKitSourceType = "scene") {
     return `export const GameConstant${gameId} = {
     SYMBOL_HEIGHT: 128,
     SYMBOL_WIDTH: 140,
     TABLE_FORMAT: ${formatNumberArray(tableFormat)},
     SCATTER_SYMBOL: 'A',
     WILD_SYMBOL: 'K',
+${sourceType === "scene" ? `    NEAR_WIN_START_DELAY: 0.57,
+    NEAR_WIN_STEP: 25,
+    NEAR_WIN_SPEED_MULTIPLIER: 1.05,
+    NEAR_WIN_HALF_STEP_MULTIPLIER: 1.025,
+` : ""}
 };
 `;
 }
@@ -582,11 +593,256 @@ export class TableModuleConfig${gameId} extends TableModuleConfig {
     public SYMBOL_WIDTH: number = GameConstant${gameId}.SYMBOL_WIDTH;
     public SYMBOL_HEIGHT: number = GameConstant${gameId}.SYMBOL_HEIGHT;
     public TABLE_FORMAT: number[] = GameConstant${gameId}.TABLE_FORMAT;
+${sourceType === "scene" ? createNearWinConfigFields(gameId) : ""}
+}
+`;
+}
+
+function createNearWinConfigFields(gameId: string) {
+    return ["NEAR_WIN_START_DELAY", "NEAR_WIN_STEP", "NEAR_WIN_SPEED_MULTIPLIER", "NEAR_WIN_HALF_STEP_MULTIPLIER"]
+        .map(key => `    public ${key}: number = GameConstant${gameId}.${key};`).join("\n");
+}
+
+function createNearWinReelTemplate(gameId: string) {
+    return `import { _decorator, Node, tween, Vec2, Vec3 } from 'cc';
+import { ReelSpinState, SlotReelModule } from '../../../../cc-common/cc30-slot-module/SlotModuleExport';
+import { TableModuleConfig${gameId} } from './TableModuleConfig${gameId}';
+const { ccclass } = _decorator;
+
+@ccclass('SlotReelModule${gameId}')
+export class SlotReelModule${gameId} extends SlotReelModule {
+    declare config: TableModuleConfig${gameId};
+    gameMode: number = null;
+    private isNearWin: boolean = false;
+    private isNearWinPending: boolean = false;
+
+    setGameMode(gameMode: number): void {
+        this.gameMode = gameMode;
+    }
+
+    holdForNearWin(): void {
+        this.unschedule(this.stopCallback);
+        this.reelManager.step = Number.MAX_SAFE_INTEGER;
+    }
+
+    startNearWin(): void {
+        if (this.isNearWin || this.isNearWinPending) {
+            return;
+        }
+        this.isNearWinPending = true;
+        this.scheduleOnce(this.activateNearWin, this.config.NEAR_WIN_START_DELAY);
+    }
+
+    private activateNearWin(): void {
+        this.isNearWinPending = false;
+        this.isNearWin = true;
+        this.reelManager.step = this.config.NEAR_WIN_STEP;
+    }
+
+    stopNearWin(): void {
+        this.unschedule(this.activateNearWin);
+        if (this.isNearWin || this.isNearWinPending) {
+            this.reelManager.speed = this.currentMode.speed;
+        }
+        this.isNearWin = false;
+        this.isNearWinPending = false;
+    }
+
+    spinAction(): void {
+        if (!this.isNearWin || this.reelManager.state === ReelSpinState.STOPPED) {
+            super.spinAction();
+            return;
+        }
+        const time = this.reelManager.speed * (1 + this.reelManager.stop / 4) / 2;
+        this.reelManager.speed *= this.config.NEAR_WIN_SPEED_MULTIPLIER;
+        const halfStep = new Vec3(0, -this.SYMBOL_HEIGHT / 2);
+        this.tween = tween(this.node)
+            .by(time * this.config.NEAR_WIN_HALF_STEP_MULTIPLIER, { position: halfStep })
+            .by(time * this.config.NEAR_WIN_SPEED_MULTIPLIER, { position: halfStep })
+            .call(() => {
+                this.tween = null;
+                this.recycleSymbol();
+                this.spinAction();
+            })
+            .start();
+    }
+
+    protected spawnSymbol(code: string, size: Vec2, isBlur: boolean = false): Node {
+        return super.spawnSymbol(code, size, isBlur && !this.isNearWin);
+    }
+
+    fastStop(): void {
+        this.stopNearWin();
+        super.fastStop();
+    }
+
+    resetReel(): void {
+        this.stopNearWin();
+        super.resetReel();
+    }
+
+    runReelSpin(mode: any): void {
+        this.stopNearWin();
+        super.runReelSpin(mode);
+    }
+
+    onDestroy(): void {
+        this.unschedule(this.activateNearWin);
+        this.tween?.stop();
+    }
+}
+`;
+}
+
+function createSlotTableNearWinTemplate(gameId: string) {
+    return `import { _decorator, Node, sp, Tween } from 'cc';
+import { SlotSymbolModule, SlotTableNearWinModule } from '../../../../cc-common/cc30-slot-module/SlotModuleExport';
+import { TABLE_EVENT_${gameId} } from '../DataConfig/EventConfig${gameId}';
+import { SlotReelModule${gameId} } from './SlotReelModule${gameId}';
+import { SlotSymbolModule${gameId} } from './SlotSymbolModule${gameId}';
+const { ccclass, property } = _decorator;
+
+@ccclass('SlotTableNearWinModule${gameId}')
+export class SlotTableNearWinModule${gameId} extends SlotTableNearWinModule {
+    @property(Node) previousNearWinEffect: Node = null;
+    private reels: SlotReelModule${gameId}[] = [];
+    private dimmedSymbols: Set<Node> = new Set();
+    private isFastStopped: boolean = false;
+    private effectReelIndex: number = -1;
+    private effectFade: Tween<Node> = null;
+    private previousEffectFade: Tween<Node> = null;
+
+    extendInit(): void {
+        super.extendInit();
+        this.hidePreviousEffect();
+    }
+
+    _getAnimNearWin(): void {
+        this.useSpine = true;
+        super._getAnimNearWin();
+    }
+
+    private hidePreviousEffect(): void {
+        if (this.previousNearWinEffect) {
+            this.previousNearWinEffect.getComponent(sp.Skeleton)?.clearTracks();
+            this.previousNearWinEffect.active = false;
+            eno.setOpacity(this.previousNearWinEffect, 0);
+        }
+    }
+
+    private crossFadeEffect(col: number): void {
+        this.effectFade?.stop();
+        this.previousEffectFade?.stop();
+        this.hidePreviousEffect();
+        if (this.nearWinEffect.active && this.previousNearWinEffect && this.effectReelIndex >= 0) {
+            const previous = this.previousNearWinEffect;
+            previous.active = true;
+            previous.setWorldPosition(this.nearWinEffect.worldPosition);
+            const spine = previous.getComponent(sp.Skeleton);
+            if (spine) {
+                const entry = spine.setAnimation(0, this.animationName, true);
+                if (entry) {
+                    entry.trackTime = (this._nearWinAnim as sp.Skeleton).getCurrent(0)?.trackTime ?? 0;
+                }
+            }
+            eno.setOpacity(previous, 255);
+            this.previousEffectFade = eno.fadeOut(previous, 0.2, {
+                onComplete: () => {
+                    this.previousEffectFade = null;
+                    this.hidePreviousEffect();
+                },
+            });
+        }
+        super._playNearWinEffect(col);
+        eno.setOpacity(this.nearWinEffect, 0);
+        this.effectFade = eno.fadeIn(this.nearWinEffect, 0.2, {
+            onComplete: () => { this.effectFade = null; },
+        });
+        this.effectReelIndex = col;
+    }
+
+    protected registerEvents(): void {
+        super.registerEvents();
+        this.node.on(TABLE_EVENT_${gameId}.STOP_NEAR_WIN, this.stopForFastStop, this);
+    }
+
+    setupNearWin(data): void {
+        this.resetNearWin();
+        this.isFastStopped = false;
+        this.reels = data.context.reels;
+        super.setupNearWin(data);
+        this.reels.forEach((reel, index) => {
+            if (this._nearWinData[index]?.isNearWin) {
+                reel.holdForNearWin();
+            }
+        });
+    }
+
+    _playNearWinEffect(col: number): void {
+        if (this.isFastStopped) { return; }
+        if (!this._nearWinData[col]?.isNearWin) {
+            super._playNearWinEffect(col);
+            return;
+        }
+        if (!this.nearWinEffect.active || this.effectReelIndex !== col) {
+            this.crossFadeEffect(col);
+        }
+        for (let reelIndex = 0; reelIndex < col; reelIndex++) {
+            this.reels[reelIndex].getRealSymbols().forEach(symbol => {
+                const module = SlotSymbolModule.getModuleComponent(symbol) as SlotSymbolModule${gameId};
+                if (module.symbolCode === this.config.SCATTER_SYMBOL) {
+                    module.enableHighlight(0);
+                } else if (!this.dimmedSymbols.has(symbol)) {
+                    module.disableHighlight(0.2);
+                    this.dimmedSymbols.add(symbol);
+                }
+            });
+        }
+        this.node.emit(TABLE_EVENT_${gameId}.HIGHLIGHT_NEAR_WIN_REEL, col);
+        this.reels[col].startNearWin();
+    }
+
+    private stopForFastStop(): void {
+        this.isFastStopped = true;
+        this.resetNearWin();
+    }
+
+    _stopNearWinEffect(): void {
+        this.node.emit(TABLE_EVENT_${gameId}.HIGHLIGHT_NEAR_WIN_REEL, null);
+        this.effectFade?.stop();
+        this.previousEffectFade?.stop();
+        this.effectFade = null;
+        this.previousEffectFade = null;
+        this.effectReelIndex = -1;
+        this.hidePreviousEffect();
+        super._stopNearWinEffect();
+        const duration = this.isFastStopped ? 0 : 0.2;
+        this.dimmedSymbols.forEach(symbol => {
+            if (symbol.isValid) {
+                (SlotSymbolModule.getModuleComponent(symbol) as SlotSymbolModule${gameId}).enableHighlight(duration);
+            }
+        });
+        this.reels.forEach(reel => reel.stopNearWin());
+        this.dimmedSymbols.clear();
+        this._stopSoundNearWin();
+    }
+
+    protected resetAllEffectAndTasks(): void {
+        this.stopForFastStop();
+    }
+
+    onDestroy(): void {
+        this.stopForFastStop();
+        this.unscheduleAllCallbacks();
+        this.node.targetOff(this);
+        this.moduleEvent?.targetOff(this);
+    }
 }
 `;
 }
 
 function createSlotReelModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+    if (sourceType === "scene") return createNearWinReelTemplate(gameId);
     return `${createCocosImport(["_decorator"], sourceType)}
 ${createSlotModuleImport(["SlotReelModule"], sourceType)}
 const { ccclass } = _decorator;
@@ -709,12 +965,90 @@ export class SlotSymbolModule${gameId} extends SlotSymbolModule {
 }
 
 function createSlotTableModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
-    return `${createCocosImport(["_decorator"], sourceType)}
-${createSlotModuleImport(["GAME_MODE_ENUM", "SlotTableModule"], sourceType)}
+    return `${createCocosImport(["_decorator", ...(sourceType === "scene" ? ["Node"] : [])], sourceType)}
+${createSlotModuleImport(["GAME_MODE_ENUM", "SlotTableModule", ...(sourceType === "scene" ? ["TableSpinState"] : [])], sourceType)}
 import { SlotReelModule${gameId} } from './SlotReelModule${gameId}';
-const { ccclass } = _decorator;
+${sourceType === "scene" ? `import { TABLE_EVENT_${gameId} } from '../DataConfig/EventConfig${gameId}';` : ""}
+const { ccclass${sourceType === "scene" ? ", property" : ""} } = _decorator;
 ${createCcClassDecorator("SlotTableModule" + gameId, sourceType)}
 export class SlotTableModule${gameId} extends SlotTableModule {
+${sourceType === "scene" ? `    @property(Node) highlightNearwin: Node = null;
+    private nearWinReel: SlotReelModule${gameId} = null;
+    private nearWinReelParent: Node = null;
+    private nearWinReelSiblingIndex: number = 0;
+
+    protected registerEvents(): void {
+        super.registerEvents();
+        this.node.on(TABLE_EVENT_${gameId}.HIGHLIGHT_NEAR_WIN_REEL, this.highlightNearWinReel, this);
+    }
+
+    private highlightNearWinReel(reelIndex: number = null): void {
+        const reel = reelIndex == null ? null : this.reels[reelIndex] as SlotReelModule${gameId};
+        if (reel?.isValid && this.nearWinReel === reel && this.highlightNearwin?.isValid
+            && reel.node.parent === this.highlightNearwin) {
+            return;
+        }
+        this.restoreNearWinReel();
+        if (!reel?.isValid || !reel.node?.isValid || !reel.node.parent?.isValid
+            || !this.highlightNearwin?.isValid || !this.table?.isValid) {
+            return;
+        }
+        // Do not reparent into the reel itself or one of its descendants.
+        for (let parent: Node = this.highlightNearwin; parent; parent = parent.parent) {
+            if (parent === reel.node) { return; }
+        }
+        // The position tween must keep the table's coordinate space.
+        this.highlightNearwin.setWorldPosition(this.table.worldPosition);
+        this.highlightNearwin.setWorldRotation(this.table.worldRotation);
+        this.highlightNearwin.setWorldScale(this.table.worldScale);
+        this.nearWinReel = reel;
+        this.nearWinReelParent = reel.node.parent;
+        this.nearWinReelSiblingIndex = reel.node.getSiblingIndex();
+        eno.changeParent(reel.node, this.highlightNearwin);
+    }
+
+    private restoreNearWinReel(): void {
+        if (this.nearWinReel?.isValid && this.nearWinReel.node?.isValid && this.nearWinReelParent?.isValid) {
+            eno.changeParent(this.nearWinReel.node, this.nearWinReelParent);
+            this.nearWinReel.node.setSiblingIndex(this.nearWinReelSiblingIndex);
+        }
+        this.nearWinReel = null;
+        this.nearWinReelParent = null;
+    }
+
+    syncTable(matrix?: string[][], gameMode?: number): void {
+        this.restoreNearWinReel();
+        super.syncTable(matrix, gameMode);
+    }
+
+    protected onReelStopExtend(reelIndex: number): void {
+        super.onReelStopExtend(reelIndex);
+        if (this.nearWinReel === this.reels[reelIndex]) {
+            this.restoreNearWinReel();
+        }
+    }
+
+    protected onChangeStateExtend(state: TableSpinState): void {
+        super.onChangeStateExtend(state);
+        if (state === TableSpinState.START || state === TableSpinState.STOPPING_IMMEDIATELY) {
+            this.restoreNearWinReel();
+        }
+        if (state === TableSpinState.STOPPING_IMMEDIATELY) {
+            this.node.emit(TABLE_EVENT_${gameId}.STOP_NEAR_WIN);
+        }
+    }
+
+    protected resetAllEffectAndTasks(): void {
+        this.restoreNearWinReel();
+        super.resetAllEffectAndTasks();
+    }
+
+    protected unregisterEvents(): void {
+        this.restoreNearWinReel();
+        this.node.off(TABLE_EVENT_${gameId}.HIGHLIGHT_NEAR_WIN_REEL, this.highlightNearWinReel, this);
+        super.unregisterEvents();
+    }
+` : ""}
     initTable(): void {
         super.initTable();
         this.reels.forEach(reelComponent => {
@@ -2653,9 +2987,16 @@ function updatePaylineConfigContent(content: string, gameId: string, sourceType:
     throw new Error(`Cannot find PaylineConfig${gameId} class body.`);
 }
 
-function updateTableModuleConfigContent(content: string, gameId: string) {
+function updateTableModuleConfigContent(content: string, gameId: string, sourceType: SceneKitSourceType = "scene") {
     let nextContent = ensureImportLine(content, `import { GameConstant${gameId} } from '../Utils/GameConstant${gameId}';`);
     const additions: string[] = [];
+
+    if (sourceType === "scene") {
+        for (const field of createNearWinConfigFields(gameId).split("\n")) {
+            const key = field.match(/public (\w+)/)![1];
+            if (!new RegExp(`\\b${key}\\b`).test(content)) additions.push(field);
+        }
+    }
 
     if (!/^\s*public\s+SYMBOL_WIDTH\b/m.test(nextContent)) {
         additions.push(`    public SYMBOL_WIDTH: number = GameConstant${gameId}.SYMBOL_WIDTH;`);
@@ -2728,6 +3069,11 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
             content: createSlotTableModuleTemplate(gameId, sourceType),
             mode: "overwrite" as const,
         },
+        ...(sourceType === "scene" ? [{
+            filePath: path.join(projectRoot, "scripts", "Table", `SlotTableNearWinModule${gameId}.ts`),
+            content: createSlotTableNearWinTemplate(gameId),
+            mode: "overwrite" as const,
+        }] : []),
         {
             filePath: path.join(projectRoot, "scripts", "GameMode", `NormalGameDirectorModule${gameId}.ts`),
             content: createNormalGameDirectorModuleTemplate(gameId, sourceType),
@@ -2795,7 +3141,7 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         },
         {
             filePath: path.join(projectRoot, "scripts", "DataConfig", `EventConfig${gameId}.ts`),
-            content: createEventConfigTemplate(gameId),
+            content: createEventConfigTemplate(gameId, sourceType),
             mode: "overwrite" as const,
         },
         {
@@ -2825,7 +3171,7 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         },
         {
             filePath: path.join(projectRoot, "scripts", "Utils", `GameConstant${gameId}.ts`),
-            content: createGameConstantTemplate(gameId, tableFormat),
+            content: createGameConstantTemplate(gameId, tableFormat, sourceType),
             mode: "overwrite" as const,
         },
     ];
@@ -3011,6 +3357,7 @@ function patchStarterKitScriptRefs(sceneFilePath: string, projectRoot: string, g
     const patchTargets: Array<{
         targetFilePaths: string[];
         baseMetaName: string;
+        fallbackUuid?: string;
         newMetaPath: string;
     }> = [
         {
@@ -3047,10 +3394,20 @@ function patchStarterKitScriptRefs(sceneFilePath: string, projectRoot: string, g
             newMetaPath: path.join(projectRoot, "scripts", "Cutscene", `InfoPanel${gameId}.ts.meta`),
         },
         {
-            targetFilePaths: getReelPrefabPatchTargets(projectRoot),
+            targetFilePaths: [sceneFilePath, ...getReelPrefabPatchTargets(projectRoot)],
             baseMetaName: "SlotTableModule.ts.meta",
             newMetaPath: path.join(projectRoot, "scripts", "Table", `SlotTableModule${gameId}.ts.meta`),
         },
+        ...(sourceType === "scene" ? [{
+            targetFilePaths: [sceneFilePath, ...getReelPrefabPatchTargets(projectRoot)],
+            baseMetaName: "TableModuleConfig.ts.meta",
+            newMetaPath: path.join(projectRoot, "scripts", "Table", `TableModuleConfig${gameId}.ts.meta`),
+        }, {
+            targetFilePaths: [sceneFilePath, ...getReelPrefabPatchTargets(projectRoot)],
+            baseMetaName: "SlotTableNearWinModule.ts.meta",
+            fallbackUuid: "90406fdb-a928-4f78-9675-8dc1a44fec3f",
+            newMetaPath: path.join(projectRoot, "scripts", "Table", `SlotTableNearWinModule${gameId}.ts.meta`),
+        }] : []),
         {
             targetFilePaths: [path.join(projectRoot, "data", "prefabs", "Table", `SlotReelPrefab${gameId}.prefab`)],
             baseMetaName: "SlotReelModule.ts.meta",
@@ -3091,7 +3448,7 @@ function patchStarterKitScriptRefs(sceneFilePath: string, projectRoot: string, g
     const results: BoilerplateFileResult[] = [];
     for (const target of patchTargets) {
         const baseMetaPath = findFirstFileByName(commonRoot, target.baseMetaName);
-        const oldUuid = baseMetaPath ? readMetaUuid(baseMetaPath) : null;
+        const oldUuid = (baseMetaPath ? readMetaUuid(baseMetaPath) : null) ?? target.fallbackUuid;
         const newUuid = readMetaUuid(target.newMetaPath);
         if (!oldUuid || !newUuid) {
             continue;
@@ -3284,7 +3641,7 @@ export function registerSceneKitHandler() {
                 } else if (file.mode === "patchPaylineConfig") {
                     nextContent = updatePaylineConfigContent(currentContent, gameId, sourceType);
                 } else if (file.mode === "patchTableModuleConfig") {
-                    nextContent = updateTableModuleConfigContent(currentContent, gameId);
+                    nextContent = updateTableModuleConfigContent(currentContent, gameId, sourceType);
                 }
                 nextContent = qualifyFireCocosGlobals(nextContent, sourceType);
                 fs.writeFileSync(file.filePath, nextContent, "utf8");
