@@ -3024,6 +3024,21 @@ function patchStarterKitScriptRefs(sceneFilePath: string, projectRoot: string, g
             newMetaPath: path.join(projectRoot, "scripts", "Core", `SlotSoundPlayerModule${gameId}.ts.meta`),
         },
         {
+            targetFilePaths: [sceneFilePath],
+            baseMetaName: "SlotButtonNormal.ts.meta",
+            newMetaPath: path.join(projectRoot, "scripts", "Gui", `SlotButtonNormal${gameId}.ts.meta`),
+        },
+        {
+            targetFilePaths: [sceneFilePath],
+            baseMetaName: "SlotButtonSpine.ts.meta",
+            newMetaPath: path.join(projectRoot, "scripts", "Gui", `SlotButtonSpine${gameId}.ts.meta`),
+        },
+        {
+            targetFilePaths: [sceneFilePath],
+            baseMetaName: "WinAmountModule.ts.meta",
+            newMetaPath: path.join(projectRoot, "scripts", "Gui", `WinAmountModule${gameId}.ts.meta`),
+        },
+        {
             targetFilePaths: [
                 path.join(projectRoot, "data", "prefabs", "Popup", "InfoPanel.prefab"),
                 path.join(projectRoot, "data", "prefabs", "Popup", "Info", "InfoPanel.prefab"),

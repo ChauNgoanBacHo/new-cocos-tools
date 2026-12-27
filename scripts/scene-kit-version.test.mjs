@@ -25,7 +25,8 @@ function writeRequiredReelMeta(gameRoot) {
     fs.writeFileSync(path.join(folder, 'SlotReelPrefab9691.prefab.meta'), JSON.stringify({ uuid: '846a1317-763f-48b7-a181-2431a4c17d8c' }));
 }
 
-test('Starter Kit binds the sound subclass in the scene without changing component properties or UUIDs', async () => {
+test('Starter Kit binds sound and win amount subclasses without changing component properties or UUIDs', async () => {
+    for (const [componentName, scriptFolder] of [['SlotSoundPlayerModule', 'Core'], ['WinAmountModule', 'Gui']])
     for (const sourceType of ['scene', 'fire']) for (const reservedLength of [null, 2, 5]) await fixture(async root => {
         const game = path.join(root, 'assets', 'cc-release-slot', 'game');
         const common = path.join(root, 'assets', 'cc-common', sourceType === 'fire' ? 'cc-slot-module' : 'cc30-slot-module', 'Core', 'SlotSound');
@@ -33,14 +34,16 @@ test('Starter Kit binds the sound subclass in the scene without changing compone
         fs.mkdirSync(common, { recursive: true });
         writeRequiredReelMeta(game);
         const oldUuid = 'f4381fc6-9f24-4ff6-9471-f49a2e39fbf1';
-        fs.writeFileSync(path.join(common, 'SlotSoundPlayerModule.ts.meta'), JSON.stringify({ uuid: oldUuid }));
+        fs.writeFileSync(path.join(common, componentName + '.ts.meta'), JSON.stringify({ uuid: oldUuid }));
         const encode = uuid => reservedLength === null ? uuid : module.exports.compressUuid(uuid, reservedLength);
         const scene = path.join(game, `g9691L.${sourceType}`);
-        const properties = { musicList: [{ __uuid__: 'music-asset' }], sfxList: [{ __uuid__: 'effect-asset' }], userGestureNode: { __id__: 1 }, musicVolume: 0.5, sfxVolume: 1, sfxClickId: 'BTN_GENERAL', _id: 'existing-component' };
+        const properties = componentName === 'WinAmountModule'
+            ? { labelWinAmount: { __id__: 2 }, labelSubWinAmount: { __id__: 3 }, subWinFrameEffect: { __id__: 4 }, winFrameEffect: { __id__: 5 }, _id: 'win-amount-component' }
+            : { musicList: [{ __uuid__: 'music-asset' }], sfxList: [{ __uuid__: 'effect-asset' }], userGestureNode: { __id__: 1 }, musicVolume: 0.5, sfxVolume: 1, sfxClickId: 'BTN_GENERAL', _id: 'existing-component' };
         fs.writeFileSync(scene, JSON.stringify([{ __type__: encode(oldUuid), ...properties }, { __type__: 'cc.Node', _name: 'SlotSoundPlayer' }]));
         const create = () => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType);
         await create();
-        const script = path.join(game, 'scripts', 'Core', 'SlotSoundPlayerModule9691.ts');
+        const script = path.join(game, 'scripts', scriptFolder, componentName + '9691.ts');
         const meta = fs.readFileSync(script + '.meta', 'utf8');
         const newUuid = JSON.parse(meta).uuid;
         const expected = [{ __type__: encode(newUuid), ...properties }, { __type__: 'cc.Node', _name: 'SlotSoundPlayer' }];
@@ -48,6 +51,37 @@ test('Starter Kit binds the sound subclass in the scene without changing compone
         await create();
         assert.equal(fs.readFileSync(script + '.meta', 'utf8'), meta);
         assert.deepEqual(JSON.parse(fs.readFileSync(scene, 'utf8')), expected);
+    });
+});
+
+test('Starter Kit binds both spin button subclasses and preserves their scene refs', async () => {
+    for (const sourceType of ['scene', 'fire']) for (const reservedLength of [null, 2, 5]) await fixture(async root => {
+        const game = path.join(root, 'assets', 'cc-release-slot', 'game');
+        const common = path.join(root, 'assets', 'cc-common', sourceType === 'fire' ? 'cc-slot-module' : 'cc30-slot-module', 'Gui');
+        fs.mkdirSync(game, { recursive: true }); fs.mkdirSync(common, { recursive: true });
+        writeRequiredReelMeta(game);
+        const baseUuids = { SlotButtonNormal: 'f4381fc6-9f24-4ff6-9471-f49a2e39fbf1', SlotButtonSpine: '9af5336b-738e-4ca0-b133-7f9bdc063d4e' };
+        const encode = uuid => reservedLength === null ? uuid : module.exports.compressUuid(uuid, reservedLength);
+        for (const [name, uuid] of Object.entries(baseUuids)) fs.writeFileSync(path.join(common, name + '.ts.meta'), JSON.stringify({ uuid }));
+        const scene = path.join(game, `g9691L.${sourceType}`);
+        const document = [
+            { __type__: encode(baseUuids.SlotButtonNormal), display: { __id__: 3 }, holdTime: 0.5, holdToAutoSpin: true, _id: 'normal' },
+            { __type__: encode(baseUuids.SlotButtonNormal), display: { __id__: 4 }, holdTime: 1, _id: 'free' },
+            { __type__: encode(baseUuids.SlotButtonSpine), arrow: { __id__: 5 }, spineBtnSpin: { __id__: 6 }, spineHover: { __id__: 7 }, _id: 'spine' },
+            { __type__: 'cc.Node', _name: 'Display' },
+        ];
+        fs.writeFileSync(scene, JSON.stringify(document));
+        const create = () => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType);
+        await create();
+        const metas = Object.fromEntries(Object.keys(baseUuids).map(name => [name, fs.readFileSync(path.join(game, 'scripts', 'Gui', name + '9691.ts.meta'), 'utf8')]));
+        const expected = document.map(component => {
+            const name = Object.keys(baseUuids).find(name => component.__type__ === encode(baseUuids[name]));
+            return name ? { ...component, __type__: encode(JSON.parse(metas[name]).uuid) } : component;
+        });
+        assert.deepEqual(JSON.parse(fs.readFileSync(scene, 'utf8')), expected);
+        await create();
+        assert.deepEqual(JSON.parse(fs.readFileSync(scene, 'utf8')), expected);
+        for (const name of Object.keys(baseUuids)) assert.equal(fs.readFileSync(path.join(game, 'scripts', 'Gui', name + '9691.ts.meta'), 'utf8'), metas[name]);
     });
 });
 

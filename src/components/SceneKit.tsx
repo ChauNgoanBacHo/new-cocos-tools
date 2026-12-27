@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStoredState } from "../hooks/useStoredState";
+import DisconnectPrefabNotice from './DisconnectPrefabNotice';
 import type { BigWinTemplateMode } from '../features/game-layer/types';
 
 type SceneKitSourceType = "scene" | "fire";
@@ -210,6 +211,10 @@ export default function SceneKit() {
                         Generate game-scoped source boilerplate from a Cocos source path
                     </p>
                 </div>
+            </div>
+
+            <div className="mb-6">
+                <DisconnectPrefabNotice />
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_36px_rgba(148,163,184,0.16)] dark:border-white/5 dark:bg-[#2b3140] dark:shadow-[0_18px_36px_rgba(10,12,18,0.28)]">
