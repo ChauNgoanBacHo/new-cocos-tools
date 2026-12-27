@@ -242,7 +242,38 @@ test('Cocos 3.x sound template uses Unified Sound and dynamic game IDs', () => {
         assert.ok(content.includes("from '../../../../cc-common/cc-sound-lib-v2'"));
         assert.ok(content.includes('/cc30-slot-module/Core/SlotSound/UnifiedSoundBackendModule'));
         assert.ok(!content.includes('resumeContext'));
+        const parsed = ts.createSourceFile('Sound.ts', content, ts.ScriptTarget.Latest, true);
+        const method = parsed.statements.find(ts.isClassDeclaration).members.find(member => member.name?.getText(parsed) === 'fadeMusicTo');
+        const code = ts.transpileModule(`class Probe { ${method.getText(parsed)} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        const Probe = new Function(code + '\nreturn Probe;')();
+        for (const isMuteMusic of [false, true]) for (const isEnableBGM of [false, true]) {
+            const calls = [];
+            const instance = Object.assign(new Probe(), { isMuteMusic, isEnableBGM, _soundPlayer: { fadeMusicTo(...args) { calls.push(args); } } });
+            const complete = () => {};
+            instance.fadeMusicTo(0.5, 0.25, complete);
+            assert.deepEqual(calls, !isMuteMusic && isEnableBGM ? [[0.5, 0.25, complete]] : []);
+        }
         assert.equal(ts.createSourceFile('Sound.ts', content, ts.ScriptTarget.Latest).parseDiagnostics.length, 0);
+    }
+});
+
+test('Cocos 3.x fadeOutSfx respects backend SFX settings and accepts custom fade duration', () => {
+    const content = generate('Gss00013', 'scene');
+    const parsed = ts.createSourceFile('Sound.ts', content, ts.ScriptTarget.Latest, true);
+    const method = parsed.statements.find(ts.isClassDeclaration).members.find(member => member.name?.getText(parsed) === 'fadeOutSfx');
+    const code = ts.transpileModule(`class Probe { ${method.getText(parsed)} }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const Probe = new Function(code + '\nreturn Probe;')();
+    for (const isMuteEffect of [false, true]) for (const isEnableSFX of [false, true]) {
+        const calls = [];
+        const instance = Object.assign(new Probe(), { _soundPlayer: { isMuteEffect, isEnableSFX, stopSfx(...args) { calls.push(args); } } });
+        instance.fadeOutSfx('SFX_BIGWIN');
+        assert.deepEqual(calls, !isMuteEffect && isEnableSFX ? [['SFX_BIGWIN', { fadeOutMs: 500 }]] : []);
+        calls.length = 0;
+        instance.fadeOutSfx('SFX_BIGWIN', 1200);
+        assert.deepEqual(calls, !isMuteEffect && isEnableSFX ? [['SFX_BIGWIN', { fadeOutMs: 1200 }]] : []);
+        calls.length = 0;
+        instance.fadeOutSfx('SFX_BIGWIN', 0);
+        assert.deepEqual(calls, !isMuteEffect && isEnableSFX ? [['SFX_BIGWIN', { fadeOutMs: 0 }]] : []);
     }
 });
 

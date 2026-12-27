@@ -454,6 +454,20 @@ export class SlotSoundPlayerModule${gameId} extends SlotSoundPlayerModule {
             return createUnifiedSound(config, deps);
         });
     }
+
+    fadeMusicTo(duration: number, volume: number, onComplete?: () => void): void {
+        if (this.isMuteMusic || !this.isEnableBGM) {
+            return;
+        }
+        this._soundPlayer.fadeMusicTo(duration, volume, onComplete);
+    }
+
+    fadeOutSfx(sfxId, fadeOutMs: number = 500): void {
+        const isFadable = !this._soundPlayer.isMuteEffect && this._soundPlayer.isEnableSFX;
+        if (isFadable) {
+            this._soundPlayer.stopSfx(sfxId, { fadeOutMs });
+        }
+    }
 }
 `;
     }
@@ -3003,6 +3017,11 @@ function patchStarterKitScriptRefs(sceneFilePath: string, projectRoot: string, g
             targetFilePaths: [sceneFilePath],
             baseMetaName: "GameDirector.ts.meta",
             newMetaPath: path.join(projectRoot, "scripts", "Core", `GameDirector${gameId}.ts.meta`),
+        },
+        {
+            targetFilePaths: [sceneFilePath],
+            baseMetaName: "SlotSoundPlayerModule.ts.meta",
+            newMetaPath: path.join(projectRoot, "scripts", "Core", `SlotSoundPlayerModule${gameId}.ts.meta`),
         },
         {
             targetFilePaths: [

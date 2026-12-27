@@ -8,7 +8,7 @@ import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
 const handlers = new Map();
-const source = fs.readFileSync('electron/handlers/sceneKit.ts', 'utf8');
+const source = fs.readFileSync('electron/handlers/sceneKit.ts', 'utf8') + '\nexport { compressUuid };';
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const module = { exports: {} };
 new Function('require', 'module', 'exports', compiled)(name => name === 'electron' ? { dialog: {}, ipcMain: { handle: (channel, callback) => handlers.set(channel, callback) } } : require(name), module, module.exports);
@@ -24,6 +24,32 @@ function writeRequiredReelMeta(gameRoot) {
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, 'SlotReelPrefab9691.prefab.meta'), JSON.stringify({ uuid: '846a1317-763f-48b7-a181-2431a4c17d8c' }));
 }
+
+test('Starter Kit binds the sound subclass in the scene without changing component properties or UUIDs', async () => {
+    for (const sourceType of ['scene', 'fire']) for (const reservedLength of [null, 2, 5]) await fixture(async root => {
+        const game = path.join(root, 'assets', 'cc-release-slot', 'game');
+        const common = path.join(root, 'assets', 'cc-common', sourceType === 'fire' ? 'cc-slot-module' : 'cc30-slot-module', 'Core', 'SlotSound');
+        fs.mkdirSync(game, { recursive: true });
+        fs.mkdirSync(common, { recursive: true });
+        writeRequiredReelMeta(game);
+        const oldUuid = 'f4381fc6-9f24-4ff6-9471-f49a2e39fbf1';
+        fs.writeFileSync(path.join(common, 'SlotSoundPlayerModule.ts.meta'), JSON.stringify({ uuid: oldUuid }));
+        const encode = uuid => reservedLength === null ? uuid : module.exports.compressUuid(uuid, reservedLength);
+        const scene = path.join(game, `g9691L.${sourceType}`);
+        const properties = { musicList: [{ __uuid__: 'music-asset' }], sfxList: [{ __uuid__: 'effect-asset' }], userGestureNode: { __id__: 1 }, musicVolume: 0.5, sfxVolume: 1, sfxClickId: 'BTN_GENERAL', _id: 'existing-component' };
+        fs.writeFileSync(scene, JSON.stringify([{ __type__: encode(oldUuid), ...properties }, { __type__: 'cc.Node', _name: 'SlotSoundPlayer' }]));
+        const create = () => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, sourceType);
+        await create();
+        const script = path.join(game, 'scripts', 'Core', 'SlotSoundPlayerModule9691.ts');
+        const meta = fs.readFileSync(script + '.meta', 'utf8');
+        const newUuid = JSON.parse(meta).uuid;
+        const expected = [{ __type__: encode(newUuid), ...properties }, { __type__: 'cc.Node', _name: 'SlotSoundPlayer' }];
+        assert.deepEqual(JSON.parse(fs.readFileSync(scene, 'utf8')), expected);
+        await create();
+        assert.equal(fs.readFileSync(script + '.meta', 'utf8'), meta);
+        assert.deepEqual(JSON.parse(fs.readFileSync(scene, 'utf8')), expected);
+    });
+});
 
 test('alphanumeric clone IDs preserve their prefix and leading zeros', async () => {
     assert.equal(module.exports.extractGameIdFromScenePath('/game/g9728L.scene'), '9728');
