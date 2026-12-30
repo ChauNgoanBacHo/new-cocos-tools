@@ -53,6 +53,8 @@ export default function SceneKit() {
     const [sourceType, setSourceType] = useStoredState<SceneKitSourceType>("scene-kit-source-type", "scene");
     const [tableFormat, setTableFormat] = useStoredState<string>("scene-kit-table-format", "3,3,3,3,3");
     const [bigWinTemplate, setBigWinTemplate, bigWinReady] = useStoredState<BigWinTemplateMode>('scene-kit-big-win-template', 'step-by-step');
+    const [winAmountTemplate, setWinAmountTemplate, winAmountReady] = useStoredState<'sub-win' | 'normal'>('scene-kit-win-amount-template', 'sub-win');
+    const [arrowMode, setArrowMode, arrowReady] = useStoredState<'with-arrow' | 'without-arrow'>('scene-kit-spin-arrow-mode', 'with-arrow');
     const [preview, setPreview] = useState<BoilerplatePreview | null>(null);
     const [result, setResult] = useState<BoilerplateResult | null>(null);
     const [status, setStatus] = useState<{ type: "success" | "error" | null; message: string }>({
@@ -91,6 +93,8 @@ export default function SceneKit() {
         nextTableFormat = tableFormat,
         nextSourceType: SceneKitSourceType = sourceType,
         nextBigWinTemplate: BigWinTemplateMode = bigWinTemplate,
+        nextWinAmountTemplate: 'sub-win' | 'normal' = winAmountTemplate,
+        nextArrowMode: 'with-arrow' | 'without-arrow' = arrowMode,
     ) => {
         if (!nextSourcePath.trim()) {
             resetPreviewState();
@@ -107,7 +111,7 @@ export default function SceneKit() {
         setResult(null);
         setStatus({ type: null, message: "" });
         try {
-            const nextPreview = await window.electronAPI.sceneKit.previewBoilerplate(nextSourcePath, nextTableFormat, nextSourceType, nextBigWinTemplate);
+            const nextPreview = await window.electronAPI.sceneKit.previewBoilerplate(nextSourcePath, nextTableFormat, nextSourceType, nextBigWinTemplate, nextWinAmountTemplate, nextArrowMode);
             setPreview(nextPreview);
         } catch (error: any) {
             setPreview(null);
@@ -148,7 +152,7 @@ export default function SceneKit() {
         setIsLoading(true);
         setStatus({ type: null, message: "" });
         try {
-            const nextResult = await window.electronAPI.sceneKit.createBoilerplate(activeSourcePath, tableFormat, sourceType, bigWinTemplate);
+            const nextResult = await window.electronAPI.sceneKit.createBoilerplate(activeSourcePath, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, arrowMode);
             setResult(nextResult);
             setPreview({
                 gameId: nextResult.gameId,
@@ -349,6 +353,36 @@ export default function SceneKit() {
                             </div>
                         </fieldset>
 
+                        <fieldset disabled={isLoading || !winAmountReady} className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+                            <legend className="sr-only">Win Amount</legend>
+                            <span aria-hidden="true" className="text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-400">Win Amount</span>
+                            <div className="flex flex-wrap gap-x-6 gap-y-3 py-2">
+                                {([{ value: 'sub-win', label: 'Sub Win' }, { value: 'normal', label: 'Normal' }] as const).map(option => (
+                                    <label key={option.value} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 dark:text-zinc-200">
+                                        <input type="radio" name="win-amount-template" checked={winAmountTemplate === option.value} onChange={() => {
+                                            setWinAmountTemplate(option.value); setResult(null);
+                                            if (activeSourcePath.trim()) void handlePreview(activeSourcePath, tableFormat, sourceType, bigWinTemplate, option.value);
+                                        }} className="h-4 w-4 accent-[#7d6df7]" />{option.label}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
+                        <fieldset disabled={isLoading || !arrowReady} className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+                            <legend className="sr-only">Spin Button</legend>
+                            <span aria-hidden="true" className="text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-400">Spin Button</span>
+                            <div className="flex flex-wrap gap-x-6 gap-y-3 py-2">
+                                {([{ value: 'with-arrow', label: 'With Arrow' }, { value: 'without-arrow', label: 'Without Arrow' }] as const).map(option => (
+                                    <label key={option.value} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 dark:text-zinc-200">
+                                        <input type="radio" name="spin-arrow-mode" checked={arrowMode === option.value} onChange={() => {
+                                            setArrowMode(option.value); setResult(null);
+                                            if (activeSourcePath.trim()) void handlePreview(activeSourcePath, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, option.value);
+                                        }} className="h-4 w-4 accent-[#7d6df7]" />{option.label}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
                         {preview && (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-left dark:border-white/5 dark:bg-[#1b2029]">
@@ -422,7 +456,7 @@ export default function SceneKit() {
                         <button
                             type="button"
                             onClick={() => void handleCreate()}
-                            disabled={isLoading || !bigWinReady || !activeSourcePath.trim()}
+                            disabled={isLoading || !bigWinReady || !winAmountReady || !arrowReady || !activeSourcePath.trim()}
                             className="flex-1 cursor-pointer rounded-xl bg-[#7d6df7] px-6 py-3.5 text-sm font-bold text-white shadow-sm shadow-[#7d6df7]/25 transition-all hover:bg-[#9387ff] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-500">
                             Create Boilerplate
                         </button>

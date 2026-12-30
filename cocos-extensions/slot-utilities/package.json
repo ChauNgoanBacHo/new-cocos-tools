@@ -18,6 +18,7 @@
   },
   "contributions": {
     "menu": [
+      { "path": "i18n:menu.extension/Slot Utilities", "label": "Fix Null Anchors", "message": "fix-null-anchors" },
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Disconnect All Prefab", "message": "disconnect-menu" },
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Start TS + ESLint", "message": "start-current-scene" },
       { "path": "i18n:menu.extension/Slot Utilities", "label": "Stop TS + ESLint", "message": "stop-checks" },
@@ -26,6 +27,7 @@
     ],
     "scene": { "script": "./scene.js" },
     "messages": {
+      "fix-null-anchors": { "methods": ["fixNullAnchors"] },
       "open": { "methods": ["open"] },
       "disconnect": { "methods": ["disconnect"] },
       "convert-images": { "methods": ["convertImages"] },

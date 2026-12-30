@@ -210,6 +210,45 @@ test('Big Win selection reaches preview and generation; switching keeps the scri
     });
 });
 
+test('Win Amount mode selects normal or sub-win and retains the existing script UUID', async () => {
+    for (const type of ['scene', 'fire']) await fixture(async root => {
+        const scene = path.join(root, `g9691L.${type}`);
+        fs.writeFileSync(scene, '[]'); writeRequiredReelMeta(root);
+        const target = path.join(root, 'scripts', 'Gui', 'WinAmountModule9691.ts');
+        const create = mode => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, type, undefined, mode);
+        await create('normal');
+        const normal = fs.readFileSync(target, 'utf8');
+        assert.ok(normal.includes('UI_WINAMOUNT_ANIM'));
+        assert.ok(normal.includes('this.moneyTween.runNumber(this.labelWinAmount.node, time, winAmount'));
+        assert.ok(!normal.includes('labelSubWinAmount'));
+        assert.equal(ts.createSourceFile('win.ts', normal, ts.ScriptTarget.Latest).parseDiagnostics.length, 0);
+        const meta = fs.readFileSync(target + '.meta', 'utf8');
+        await create('sub-win');
+        assert.ok(fs.readFileSync(target, 'utf8').includes('labelSubWinAmount'));
+        assert.equal(fs.readFileSync(target + '.meta', 'utf8'), meta);
+        await assert.rejects(() => create('invalid'), /Invalid Win Amount template/);
+    });
+});
+
+test('spin button arrow selection generates both variants while preserving UUID', async () => {
+    for (const type of ['scene', 'fire']) await fixture(async root => {
+        const scene = path.join(root, `g9691L.${type}`);
+        fs.writeFileSync(scene, '[]'); writeRequiredReelMeta(root);
+        const target = path.join(root, 'scripts', 'Gui', 'SlotButtonSpine9691.ts');
+        const create = mode => handlers.get('scene-kit:create-boilerplate')(null, scene, undefined, type, undefined, undefined, mode);
+        await create('without-arrow');
+        const plain = fs.readFileSync(target, 'utf8');
+        assert.ok(!/arrow|rotateIcon/i.test(plain));
+        assert.ok(plain.includes('PLAY_HOLD_ANIM')); assert.ok(plain.includes('CANCEL_HOLD_ANIM'));
+        assert.equal(ts.createSourceFile('spin.ts', plain, ts.ScriptTarget.Latest).parseDiagnostics.length, 0);
+        const meta = fs.readFileSync(target + '.meta', 'utf8');
+        await create('with-arrow');
+        assert.ok(fs.readFileSync(target, 'utf8').includes('rotateIcon'));
+        assert.equal(fs.readFileSync(target + '.meta', 'utf8'), meta);
+        await assert.rejects(() => create('invalid'), /Invalid spin button template/);
+    });
+});
+
 test('near-win binds the supplied UUID in scene and game prefabs and patches existing config', async () => {
     for (const reservedLength of [null, 2, 5]) await fixture(async root => {
         const scene = path.join(root, 'g9691L.scene');

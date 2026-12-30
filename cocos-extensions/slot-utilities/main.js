@@ -43,6 +43,16 @@ function spriteFrameReady(meta) {
 }
 
 exports.methods = {
+    fixNullAnchors() {
+        return exclusive(async () => {
+            const root = await currentGameFolder();
+            const result = await require('./anchor-fix').fixGameAnchors({ root, project: Editor.Project.path, request });
+            console.log(`[Slot Utilities] Fixed ${result.coordinates} null anchor coordinate(s) in ${result.components} UITransform(s), ${result.changed}/${result.scanned} asset(s).${result.backup ? ' Backup: ' + result.backup : ''}`);
+            for (const error of result.errors) console.error(`[Slot Utilities] ${error}`);
+            if (result.reopenScene) console.warn('[Slot Utilities] Reopen the current scene to load fixed anchors before editing or saving it.');
+            return result;
+        });
+    },
     open() { Editor.Panel.open(NAME); },
     openAutoAtlas() { Editor.Panel.open(`${NAME}.auto-atlas`); },
     createAutoAtlases(value) {

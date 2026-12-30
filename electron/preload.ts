@@ -53,10 +53,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
             ipcRenderer.invoke("scene-kit:select-source-file", sourceType),
         selectSceneOrPrefabFile: () =>
             ipcRenderer.invoke("scene-kit:select-scene-or-prefab-file"),
-        previewBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../src/features/game-layer/types').BigWinTemplateMode) =>
-            ipcRenderer.invoke("scene-kit:preview-boilerplate", sceneFilePath, tableFormat, sourceType, bigWinTemplate),
-        createBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../src/features/game-layer/types').BigWinTemplateMode) =>
-            ipcRenderer.invoke("scene-kit:create-boilerplate", sceneFilePath, tableFormat, sourceType, bigWinTemplate),
+        previewBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../src/features/game-layer/types').BigWinTemplateMode, winAmountTemplate?: 'sub-win' | 'normal', arrowMode?: 'with-arrow' | 'without-arrow') =>
+            ipcRenderer.invoke("scene-kit:preview-boilerplate", sceneFilePath, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, arrowMode),
+        createBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../src/features/game-layer/types').BigWinTemplateMode, winAmountTemplate?: 'sub-win' | 'normal', arrowMode?: 'with-arrow' | 'without-arrow') =>
+            ipcRenderer.invoke("scene-kit:create-boilerplate", sceneFilePath, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, arrowMode),
         replaceUuidRef: (targetFilePath: string, oldUuid: string, newUuid: string) =>
             ipcRenderer.invoke("scene-kit:replace-uuid-ref", targetFilePath, oldUuid, newUuid),
     },

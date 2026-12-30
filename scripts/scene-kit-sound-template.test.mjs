@@ -245,6 +245,41 @@ test('spin templates guard hold state and update arrow state before the base ani
     }
 });
 
+test('Spine button template rotates clockwise, speeds up hover and cleans up hold/delay tasks', () => {
+    for (const sourceType of ['scene', 'fire']) {
+        const files = nearWinFiles(sourceType);
+        const content = files.find(file => file.filePath.endsWith('/SlotButtonSpine9691.ts')).content;
+        assert.ok(content.includes('BTN_SPIN_ANIM.PRESS_STOP'));
+        assert.ok(!content.includes('playAnimHover():'));
+        const calls = [], callbacks = [], stopped = [];
+        const tween = target => {
+            const action = { stop() { stopped.push(target); } };
+            return { delay(value) { calls.push(['delay', value]); return this; }, call(callback) { callbacks.push(callback); return this; },
+                by(duration, value) { calls.push(['rotate', duration, value]); return this; }, repeatForever() { return this; }, start() { return action; } };
+        };
+        const Tween = { stopAllByTarget(target) { stopped.push(target); } };
+        class Base { resetAllEffectAndTasks() { this.baseReset = true; } unscheduleAllCallbacks() { this.unscheduled = true; } }
+        const states = { NORMAL: 0, HOVER: 1, SPINNING: 2 };
+        const Probe = classProbe(content, Base, { tween, Tween, cc: { tween, Tween }, SPIN_BUTTON_STATE_ENUM: states, BTN_SPIN_ANIM: { PRESS_STOP: 'press-stop' } });
+        const button = Object.assign(new Probe(), { arrow: { active: false }, node: {}, lastState: states.NORMAL, speedRotate: 2, animIdle: 'idle', animHolder: 'hold', spineHover: { node: { active: true } },
+            spineBtnSpin: { animation: 'stop', setAnimation(...args) { calls.push(['set', ...args]); }, addAnimation(...args) { calls.push(['add', ...args]); } } });
+        button.rotateIcon(); assert.deepEqual(calls.at(-1), ['rotate', 1, { angle: -360 }]);
+        const stopCount = stopped.length;
+        button.lastState = states.HOVER; button.rotateIcon(); assert.deepEqual(calls.at(-1), ['rotate', 0.5, { angle: -360 }]);
+        assert.equal(stopped.length, stopCount + 1); assert.equal(stopped.at(-1), button.arrow);
+        button.playAnimIdle(); assert.ok(calls.some(call => call[0] === 'set' && call[2] === 'press-stop')); assert.ok(calls.some(call => call[0] === 'delay' && call[1] === 0.3));
+        button.playHoldAnim(); assert.equal(button.isHolding, true); assert.equal(button.arrow.active, false); assert.equal(button.arrowDelay, null);
+        callbacks.shift()(); assert.equal(button.arrow.active, false);
+        button.cancelHoldAnim(); assert.equal(button.isHolding, false); assert.equal(button.arrow.active, true);
+        button.lastState = states.SPINNING;
+        button.rotateIcon(); assert.equal(button.arrow.active, false);
+        const before = calls.length; button.playHoldAnim(); button.playAnimIdle(); assert.equal(calls.length, before);
+        button.resetAllEffectAndTasks(); assert.ok(button.baseReset); assert.ok(button.unscheduled); assert.equal(button.isHolding, false); assert.equal(button.arrowDelay, null);
+        assert.ok(stopped.includes(button.arrow)); assert.ok(stopped.includes(button.node));
+        button.arrow = null; assert.doesNotThrow(() => button.rotateIcon());
+    }
+});
+
 test('Starter Kit generates shared director mixin, writer and both directors for each Cocos version', () => {
     for (const sourceType of ['scene', 'fire']) {
         for (const gameId of ['9728', '9678']) {

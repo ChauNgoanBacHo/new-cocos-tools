@@ -8,8 +8,15 @@ Standalone Cocos Creator **3.7.3** editor extension. No npm install or compilati
 2. Open Creator's Extension Manager and enable the extension, or restart Creator.
 3. Use **Extensions > Slot Utilities** for direct commands.
 
+## Fix Null Anchors
+
+Save and open the target game scene, then choose **Extensions > Slot Utilities > Fix Null Anchors**. The command scans saved `.scene` / `.prefab` assets recursively in that scene's containing game folder. It replaces only literal `null` in `_anchorPoint.x` / `.y` of `cc.UITransform` objects with `0`; existing numeric values, unrelated nulls, UUIDs and file formatting are preserved.
+
+Unsaved scenes and Prefab Mode are rejected. Changes are written through Asset Database with a backup at `<project>/temp/slot-utilities/<timestamp>-<id>-anchors.json`. A failed or stale write stops the batch; previously fixed files remain fixed. Console reports files, components, coordinate counts, errors and the backup path. Reopen the current scene after a fix before editing/saving it, so the editor does not overwrite the repaired serialized file with old in-memory data.
+
 ## Direct Menu Commands
 
+- **Fix Null Anchors**: repair null UITransform anchors in the current game source (see above).
 - **Disconnect All Prefab**: disconnect in the active scene immediately, without opening a panel. Review Console output and save manually afterward.
 - **Start TS + ESLint**: use the `scripts` folder beside the saved active `.scene`, or the scene's containing folder if no `scripts` folder exists. Start both checkers in watch mode; report file/line diagnostics in Console.
 - **Stop TS + ESLint**: terminate the worker and its watcher, without opening a panel.

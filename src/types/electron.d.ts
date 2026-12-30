@@ -195,7 +195,7 @@ interface ElectronAPI {
     sceneKit: {
         selectSourceFile: (sourceType?: "scene" | "fire") => Promise<string | null>;
         selectSceneOrPrefabFile: () => Promise<string | null>;
-        previewBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../features/game-layer/types').BigWinTemplateMode) => Promise<{
+        previewBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../features/game-layer/types').BigWinTemplateMode, winAmountTemplate?: 'sub-win' | 'normal', arrowMode?: 'with-arrow' | 'without-arrow') => Promise<{
             bigWinTemplate: import('../features/game-layer/types').BigWinTemplateMode;
             gameId: string;
             sourceType?: "scene" | "fire";
@@ -210,7 +210,7 @@ interface ElectronAPI {
                 status: "exists" | "missing";
             }>;
         }>;
-        createBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../features/game-layer/types').BigWinTemplateMode) => Promise<{
+        createBoilerplate: (sceneFilePath: string, tableFormat?: string, sourceType?: "scene" | "fire", bigWinTemplate?: import('../features/game-layer/types').BigWinTemplateMode, winAmountTemplate?: 'sub-win' | 'normal', arrowMode?: 'with-arrow' | 'without-arrow') => Promise<{
             bigWinTemplate: import('../features/game-layer/types').BigWinTemplateMode;
             gameId: string;
             sourceType?: "scene" | "fire";

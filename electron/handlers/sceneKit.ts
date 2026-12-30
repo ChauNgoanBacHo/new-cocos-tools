@@ -2320,7 +2320,74 @@ export class InfoPanel${gameId} extends InfoPanel {
 `;
 }
 
-function createSlotButtonSpineTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+function createSlotButtonSpineTemplate(gameId: string, sourceType: SceneKitSourceType = "scene", arrowMode = 'with-arrow') {
+    if (arrowMode === 'without-arrow') return `${createCocosImport(["_decorator", "Tween"], sourceType)}
+${createSlotModuleImport(["SlotButtonSpine", "SPIN_BUTTON_STATE_ENUM"], sourceType)}
+import { BTN_SPIN_ANIM } from "../DataConfig/AnimConfig${gameId}";
+import { BUTTON_EVENT_${gameId} } from "../DataConfig/EventConfig${gameId}";
+const { ccclass } = _decorator;
+${createCcClassDecorator("SlotButtonSpine" + gameId, sourceType)}
+export class SlotButtonSpine${gameId} extends SlotButtonSpine {
+    isHolding: boolean = false;
+
+    onLoadExtend(): void {
+        super.onLoadExtend();
+        this.node.on(BUTTON_EVENT_${gameId}.PLAY_HOLD_ANIM, this.playHoldAnim, this);
+        this.node.on(BUTTON_EVENT_${gameId}.CANCEL_HOLD_ANIM, this.cancelHoldAnim, this);
+    }
+
+    onStateChange(state: number, isAutoSpin: boolean = false): void {
+        this.lastState = state;
+        if (state !== SPIN_BUTTON_STATE_ENUM.NORMAL && state !== SPIN_BUTTON_STATE_ENUM.HOVER) this.isHolding = false;
+        super.onStateChange(state, isAutoSpin);
+    }
+
+    playAnimSpinToStop(): void {
+        if (this.isHolding || this.isAutoSpin || !this.spineBtnSpin) return;
+        const { isResume } = this.dataStore.playSession;
+        const hasStopAnim = this.spineBtnSpin.findAnimation(this.animStop);
+        const hasSpinToStopAnim = this.spineBtnSpin.findAnimation(this.animSpinToStop);
+        if (hasStopAnim && isResume) this.spineBtnSpin.setAnimation(0, this.animStop, true);
+        else if (hasSpinToStopAnim && hasStopAnim) {
+            this.spineBtnSpin.setAnimation(0, this.animSpinToStop, false);
+            this.spineBtnSpin.addAnimation(0, this.animStop, true);
+        }
+    }
+
+    playAnimIdle(): void {
+        if (this.isHolding || (this.lastState !== SPIN_BUTTON_STATE_ENUM.NORMAL && this.lastState !== SPIN_BUTTON_STATE_ENUM.HOVER)) return;
+        if (this.spineBtnSpin.animation !== this.animIdle) {
+            this.spineBtnSpin.setAnimation(0, BTN_SPIN_ANIM.PRESS_STOP, false);
+            this.spineBtnSpin.addAnimation(0, this.animIdle, true);
+        }
+    }
+
+    playHoldAnim(): void {
+        if (this.isHolding || (this.lastState !== SPIN_BUTTON_STATE_ENUM.NORMAL && this.lastState !== SPIN_BUTTON_STATE_ENUM.HOVER)) return;
+        this.isHolding = true;
+        this.spineHover.node.active = false;
+        this.spineBtnSpin.setAnimation(0, this.animHolder, false);
+        Tween.stopAllByTarget(this.node);
+    }
+
+    cancelHoldAnim(): void {
+        this.isHolding = false;
+        if (this.lastState === SPIN_BUTTON_STATE_ENUM.NORMAL || this.lastState === SPIN_BUTTON_STATE_ENUM.HOVER) this.playAnimIdle();
+    }
+
+    onDestroy(): void {
+        this.unscheduleAllCallbacks();
+        Tween.stopAllByTarget(this.node);
+    }
+
+    protected resetAllEffectAndTasks(): void {
+        this.unscheduleAllCallbacks();
+        Tween.stopAllByTarget(this.node);
+        this.isHolding = false;
+        super.resetAllEffectAndTasks();
+    }
+}
+`;
     return `${createCocosImport(["_decorator", "Node", "tween", "Tween"], sourceType)}
 ${createSlotModuleImport(["SlotButtonSpine", "SPIN_BUTTON_STATE_ENUM"], sourceType)}
 import { BTN_SPIN_ANIM } from "../DataConfig/AnimConfig${gameId}";
@@ -2378,7 +2445,6 @@ export class SlotButtonSpine${gameId} extends SlotButtonSpine {
         if (this.arrow) {
             this.arrow.active = false;
         }
-        Tween.stopAllByTarget(this.node);
         const hasStopAnim = this.spineBtnSpin.findAnimation(this.animStop);
         const hasSpinToStopAnim = this.spineBtnSpin.findAnimation(this.animSpinToStop);
         
@@ -2391,7 +2457,10 @@ export class SlotButtonSpine${gameId} extends SlotButtonSpine {
     }
 
     playAnimIdle(): void {
-		if (this.spineBtnSpin.animation !== this.animIdle) {
+        if (!this.canShowArrow()) {
+            return;
+        }
+        if (this.spineBtnSpin.animation !== this.animIdle) {
             this.spineBtnSpin.setAnimation(0, BTN_SPIN_ANIM.PRESS_STOP, false);
             this.spineBtnSpin.addAnimation(0, this.animIdle, true);
             tween(this.node)
@@ -2401,48 +2470,64 @@ export class SlotButtonSpine${gameId} extends SlotButtonSpine {
                 })
                 .start();
         }
-	}
-
-    playAnimHover(): void {
-        super.playAnimHover();
-        this.rotateIcon(1);
-        Tween.stopAllByTarget(this.node);
     }
 
     playHoldAnim(): void {
+        if (!this.canShowArrow()) {
+            return;
+        }
         this.isHolding = true;
         this.spineHover.node.active = false;
         this.spineBtnSpin.setAnimation(0, this.animHolder, false);
-        if (this.arrow) {
-            Tween.stopAllByTarget(this.arrow);
-            this.arrow.active = false;
-        }
+        this.hideArrow();
         Tween.stopAllByTarget(this.node);
     }
 
     cancelHoldAnim(): void {
         this.isHolding = false;
+        if (this.lastState === SPIN_BUTTON_STATE_ENUM.NORMAL || this.lastState === SPIN_BUTTON_STATE_ENUM.HOVER) {
+            this.playAnimIdle();
+            this.rotateIcon();
+        }
     }
 
     rotateIcon(timeStep: number = 2): void {
+        if (!this.canShowArrow()) {
+            this.hideArrow();
+            return;
+        }
         if (!this.arrow) {
             return;
         }
+        Tween.stopAllByTarget(this.arrow);
         this.arrow.active = true;
-        timeStep /= this.speedRotate;
+        const hoverSpeed = this.lastState === SPIN_BUTTON_STATE_ENUM.HOVER ? 2 : 1;
+        timeStep /= this.speedRotate * hoverSpeed;
         tween(this.arrow)
-            .by(timeStep, { angle: 360 })
+            .by(timeStep, { angle: -360 })
             .repeatForever()
             .start();
     }
 
-	onDestroy(): void {
-		this.unscheduleAllCallbacks();
+    onDestroy(): void {
+        this.hideArrow();
+        this.unscheduleAllCallbacks();
         if (this.arrow) {
             Tween.stopAllByTarget(this.arrow);
         }
         Tween.stopAllByTarget(this.node);
-	}
+    }
+
+    protected resetAllEffectAndTasks(): void {
+        this.hideArrow();
+        this.unscheduleAllCallbacks();
+        Tween.stopAllByTarget(this.node);
+        if (this.arrow) {
+            Tween.stopAllByTarget(this.arrow);
+        }
+        this.isHolding = false;
+        super.resetAllEffectAndTasks();
+    }
 }
 `;
 }
@@ -2539,7 +2624,66 @@ export class SlotButtonNormal${gameId} extends SlotButtonNormal {
 `;
 }
 
-function createWinAmountModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene") {
+function createWinAmountModuleTemplate(gameId: string, sourceType: SceneKitSourceType = "scene", mode = "sub-win") {
+    if (mode === "normal") return `${createCocosImport(["Tween", "_decorator", "log"], sourceType)}
+${createSlotModuleImport(["WinAmountModule"], sourceType)}
+import { UI_WINAMOUNT_ANIM } from '../DataConfig/AnimConfig${gameId}';
+// import { SOUND_CONFIG } from '../DataConfig/SoundConfig${gameId}';
+const { ccclass } = _decorator;
+${createCcClassDecorator("WinAmountModule" + gameId, sourceType)}
+export class WinAmountModule${gameId} extends WinAmountModule {
+    winAmountPS: number = 0;
+
+    syncWinAmount(value: any): void {
+        this.resetCallBack();
+        super.syncWinAmount(value);
+    }
+
+    updateWinAmount({ winAmount, winAmountPS, time, winLevel }): Promise<void> {
+        this.resetCallBack();
+        return new Promise((resolve) => {
+            this._callBackOnComplete = resolve;
+            this.winAmountPS = winAmountPS;
+            if (this._tweenFade) this._tweenFade.stop();
+            this._winValue = winAmount;
+            time = this._currentValue === winAmount ? 0 : time;
+            if (time) this.playMainWinEffect(winLevel, winAmount, time);
+            else this.updateWinAmountInstantly(winAmountPS || winAmount);
+        });
+    }
+
+    updateWinAmountInstantly(winAmount: number): void {
+        this._resetLabel();
+        this.currentValue = winAmount;
+        this.labelWinAmount.string = this.moneyFormatter.formatMoney(this.currentValue);
+        this.resetCallBack();
+        log("show win Amount instantly", winAmount);
+    }
+
+    playMainWinEffect(winLevel: number, winAmount: number, time: number): void {
+        this._resetLabel();
+        const animationName = UI_WINAMOUNT_ANIM[\`WIN_\${winLevel}\`];
+        if (animationName) this.winFrameEffect.setAnimation(0, animationName, false);
+        this._tweenValue = this.moneyTween.runNumber(this.labelWinAmount.node, time, winAmount, {
+            onComplete: () => {
+                this.currentValue = winAmount;
+                this.resetCallBack();
+                this._tweenValue = ${createNullInitializer(sourceType)};
+            }
+        });
+    }
+
+    stopWinEffect(): void {
+        Tween.stopAllByTarget(this.node);
+        this.stopTweenValue();
+        // this.winFrameEffect.setAnimation(0, UI_WINAMOUNT_ANIM.STATIC, false);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_1);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_2);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_3);
+        // this.soundPlayer.stopSfx(SOUND_CONFIG.SFX_WIN_4);
+    }
+}
+`;
     return `${createCocosImport(["Label", "Node", "Tween", "Vec3", "_decorator", "log", "sp", "tween"], sourceType)}
 ${createSlotModuleImport(["GAME_SPEED_ENUM", "PoolFactoryModule", "SlotGameSettings", "WinAmountModule"], sourceType)}
 import { UI_SUBWINAMOUNT_ANIM, UI_WIN_AMOUNT_ANIM } from '../DataConfig/AnimConfig${gameId}';
@@ -3021,7 +3165,7 @@ function updateTableModuleConfigContent(content: string, gameId: string, sourceT
     throw new Error(`Cannot find TableModuleConfig${gameId} class body.`);
 }
 
-function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat: number[], sourceType: SceneKitSourceType = "scene", bigWinTemplate: BigWinTemplateMode = 'step-by-step') {
+function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat: number[], sourceType: SceneKitSourceType = "scene", bigWinTemplate: BigWinTemplateMode = 'step-by-step', winAmountTemplate = 'sub-win', arrowMode = 'with-arrow') {
     const projectRoot = path.dirname(sceneFilePath);
     const files = [
         {
@@ -3126,7 +3270,7 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         },
         {
             filePath: path.join(projectRoot, "scripts", "Gui", `WinAmountModule${gameId}.ts`),
-            content: createWinAmountModuleTemplate(gameId, sourceType),
+            content: createWinAmountModuleTemplate(gameId, sourceType, winAmountTemplate),
             mode: "overwrite" as const,
         },
         {
@@ -3136,7 +3280,7 @@ function getBoilerplateFiles(sceneFilePath: string, gameId: string, tableFormat:
         },
         {
             filePath: path.join(projectRoot, "scripts", "Gui", `SlotButtonSpine${gameId}.ts`),
-            content: createSlotButtonSpineTemplate(gameId, sourceType),
+            content: createSlotButtonSpineTemplate(gameId, sourceType, arrowMode),
             mode: "overwrite" as const,
         },
         {
@@ -3578,7 +3722,9 @@ export function registerSceneKitHandler() {
         return result.filePaths[0];
     });
 
-    ipcMain.handle("scene-kit:preview-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string) => {
+    ipcMain.handle("scene-kit:preview-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string, winAmountTemplate = 'sub-win', arrowMode = 'with-arrow') => {
+        if (!['with-arrow', 'without-arrow'].includes(arrowMode)) throw new Error('Invalid spin button template.');
+        if (!['sub-win', 'normal'].includes(winAmountTemplate)) throw new Error('Invalid Win Amount template.');
         const bigWinTemplate = normalizeBigWinTemplate(bigWinTemplateInput);
         const sourceType = normalizeSceneKitSourceType(sourceTypeInput);
         const sourceExtension = getSceneKitSourceExtension(sourceType);
@@ -3601,7 +3747,7 @@ export function registerSceneKitHandler() {
             projectRoot: path.dirname(normalizedScenePath),
             tableFormat,
             bigWinTemplate,
-            files: [...getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate), ...(versionReset ? [versionReset] : [])].map((file) => ({
+            files: [...getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, arrowMode), ...(versionReset ? [versionReset] : [])].map((file) => ({
                 filePath: file.filePath,
                 status: fs.existsSync(file.filePath) ? "exists" : "new",
             })),
@@ -3609,7 +3755,9 @@ export function registerSceneKitHandler() {
         };
     });
 
-    ipcMain.handle("scene-kit:create-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string) => {
+    ipcMain.handle("scene-kit:create-boilerplate", async (_event, sceneFilePath: string, tableFormatInput?: string, sourceTypeInput?: string, bigWinTemplateInput?: string, winAmountTemplate = 'sub-win', arrowMode = 'with-arrow') => {
+        if (!['with-arrow', 'without-arrow'].includes(arrowMode)) throw new Error('Invalid spin button template.');
+        if (!['sub-win', 'normal'].includes(winAmountTemplate)) throw new Error('Invalid Win Amount template.');
         const bigWinTemplate = normalizeBigWinTemplate(bigWinTemplateInput);
         const sourceType = normalizeSceneKitSourceType(sourceTypeInput);
         const sourceExtension = getSceneKitSourceExtension(sourceType);
@@ -3632,7 +3780,7 @@ export function registerSceneKitHandler() {
         const projectRoot = path.dirname(normalizedScenePath);
         const versionReset = getClonedSourceVersionReset(projectRoot);
         const results: BoilerplateFileResult[] = [];
-        for (const file of getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate)) {
+        for (const file of getBoilerplateFiles(normalizedScenePath, gameId, tableFormat, sourceType, bigWinTemplate, winAmountTemplate, arrowMode)) {
             if (fs.existsSync(file.filePath)) {
                 const currentContent = fs.readFileSync(file.filePath, "utf8");
                 let nextContent = file.content;
